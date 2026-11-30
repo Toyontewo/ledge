@@ -9,11 +9,19 @@ final class AppModel {
     let pomodoro: PomodoroController
     let router = PopoverRouter()
     private(set) lazy var quickEntry = QuickEntryController(model: self)
+    private(set) lazy var panel = PanelController(model: self)
+    private(set) lazy var settingsWindow = SettingsWindowController(model: self)
 
     init(settings: AppSettings, store: ReminderStore) {
         self.settings = settings
         self.store = store
         self.pomodoro = PomodoroController(settings: settings)
+        router.openSettings = { [weak self] in self?.showSettings() }
+    }
+
+    func showSettings() {
+        panel.close()
+        settingsWindow.show()
     }
 
     func applyHotKey() {
@@ -33,4 +41,5 @@ final class PopoverRouter {
 
     var tab: Tab = .today
     var editingTaskID: String?
+    @ObservationIgnored var openSettings: () -> Void = {}
 }

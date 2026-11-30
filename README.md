@@ -19,6 +19,7 @@ On first open, click **Connect Reminders**. To start at login: Settings → Gene
 | Action | How |
 | --- | --- |
 | Open the list | Click the ✓ in the menu bar |
+| Quick actions (add, start or pause timer, settings) | Right-click the ✓ |
 | Add a task from anywhere | **⌥Space**, type, Return (change in Settings) |
 | Complete | Click the circle |
 | Edit | Double-click a row, or ⋯ → Edit |
@@ -36,6 +37,8 @@ tax 5th january              send invoice ! tomorrow (! = priority)
 
 Tasks live in Reminders, so they sync to iPhone, iPad and Watch, and Siri can add them. Timed tasks get a Reminders alert, which fires even when Ledge is closed.
 
+**Appearance:** Settings → Appearance. Choose Liquid Glass, Clear Glass, Frosted or Solid, set background opacity (0% fully see-through, 100% solid), toggle glass on buttons and fields, pick an accent colour, and force light or dark. The panel stays open beside Settings while you adjust. Task rows never get glass, so text stays readable.
+
 **Focus timer:** 25 / 5 / 15 minutes with a long break every 4 sessions by default. Change it in the Focus tab under *Timer lengths* or in Settings. While a timer runs, the menu bar shows the countdown.
 
 ## Development
@@ -43,7 +46,8 @@ Tasks live in Reminders, so they sync to iPhone, iPad and Watch, and Siri can ad
 ```sh
 swift build                                 # debug build
 swift run LedgeChecks                       # core test suite (parser, timer, formatting)
-.build/debug/Ledge --render-previews out/   # PNG screenshots of every screen with sample data
+.build/debug/Ledge --render-previews out/   # PNG screenshots of every screen with sample data (glass off)
+open build/Ledge.app --args --show-panel --dump /tmp/panel.txt   # opens the real panel and writes its layout
 scripts/build-app.sh                        # release .app in build/
 ```
 

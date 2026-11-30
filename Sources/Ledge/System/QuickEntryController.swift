@@ -18,6 +18,9 @@ final class QuickEntryController {
     private let model: AppModel
     private var panel: QuickEntryPanel?
     private var resignObserver: NSObjectProtocol?
+    private var appearanceOverride: NSAppearance?
+    private var background: PanelBackgroundView?
+    private var host: NSView?
 
     init(model: AppModel) {
         self.model = model
@@ -30,6 +33,7 @@ final class QuickEntryController {
     func show() {
         let panel = panel ?? makePanel()
         self.panel = panel
+        if let size = host?.fittingSize, size.width > 0 { panel.setContentSize(size) }
         position(panel)
         panel.makeKeyAndOrderFront(nil)
         NotificationCenter.default.post(name: .ledgeQuickEntryShown, object: nil)
@@ -37,6 +41,12 @@ final class QuickEntryController {
 
     func close() {
         panel?.orderOut(nil)
+    }
+
+    func setAppearance(_ appearance: NSAppearance?) {
+        appearanceOverride = appearance
+        panel?.appearance = appearance
+        background?.apply(style: model.settings.panelStyle, opacity: model.settings.panelOpacity)
     }
 
     private func makePanel() -> QuickEntryPanel {
@@ -54,13 +64,18 @@ final class QuickEntryController {
         panel.hidesOnDeactivate = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
         panel.isReleasedWhenClosed = false
+        panel.appearance = appearanceOverride
 
         let root = QuickEntryView(onDone: { [weak self] in self?.close() })
             .environment(model.store)
             .environment(model.settings)
+            .modifier(ThemeFromSettings(settings: model.settings))
         let host = NSHostingView(rootView: root)
-        host.sizingOptions = [.preferredContentSize]
-        panel.contentView = host
+        let background = PanelBackgroundView(content: host, cornerRadius: 18)
+        background.apply(style: model.settings.panelStyle, opacity: model.settings.panelOpacity)
+        panel.contentView = background
+        self.background = background
+        self.host = host
 
         resignObserver = NotificationCenter.default.addObserver(
             forName: NSWindow.didResignKeyNotification, object: panel, queue: .main

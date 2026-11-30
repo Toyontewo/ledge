@@ -7,11 +7,68 @@ import SwiftUI
 typealias ViewState = SwiftUI.State
 
 enum Theme {
-    static let accent = Color(red: 0.18, green: 0.48, blue: 0.92)
     static let overdue = Color(red: 0.88, green: 0.56, blue: 0.10)
-    static let rowFill = Color.primary.opacity(0.045)
-    static let rowHover = Color.primary.opacity(0.085)
     static let popoverWidth: CGFloat = 368
+}
+
+/// Appearance values that follow the user's preferences. Read with `@Environment(\.ledgeTheme)`.
+struct LedgeTheme: Equatable {
+    var accent: Color = AccentChoice.blue.color
+    /// Glass on controls (add field, timer pills, buttons). Content rows stay plain, per Apple's guidance.
+    var glassControls = true
+    /// How see-through the panel is; rows get more contrast when it's low.
+    var panelOpacity = AppSettings.defaultOpacity
+    var isGlassBackground = true
+
+    var rowFill: Color { Color.primary.opacity(isGlassBackground && panelOpacity < 0.6 ? 0.07 : 0.045) }
+    var rowHover: Color { Color.primary.opacity(isGlassBackground && panelOpacity < 0.6 ? 0.12 : 0.085) }
+    var useGlass: Bool {
+        if #available(macOS 26, *) { return glassControls }
+        return false
+    }
+
+    @MainActor init(settings: AppSettings) {
+        accent = settings.accent.color
+        glassControls = settings.glassControls
+        panelOpacity = settings.panelOpacity
+        isGlassBackground = settings.panelStyle != .solid
+    }
+
+    init() {}
+}
+
+private struct LedgeThemeKey: EnvironmentKey {
+    static let defaultValue = LedgeTheme()
+}
+
+extension EnvironmentValues {
+    var ledgeTheme: LedgeTheme {
+        get { self[LedgeThemeKey.self] }
+        set { self[LedgeThemeKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Liquid Glass when enabled and available, otherwise a plain fill.
+    @ViewBuilder
+    func ledgeGlass<S: Shape>(_ theme: LedgeTheme, tint: Color? = nil, interactive: Bool = false,
+                              in shape: S, fallback: Color) -> some View {
+        if #available(macOS 26, *), theme.useGlass {
+            self.glassEffect(Glass.regular.tint(tint).interactive(interactive), in: shape)
+        } else {
+            self.background(shape.fill(tint ?? fallback))
+        }
+    }
+
+    /// Glass button style when enabled, bordered otherwise.
+    @ViewBuilder
+    func ledgeButtonStyle(_ theme: LedgeTheme, prominent: Bool = false) -> some View {
+        if #available(macOS 26, *), theme.useGlass {
+            if prominent { self.buttonStyle(.glassProminent) } else { self.buttonStyle(.glass) }
+        } else {
+            if prominent { self.buttonStyle(.borderedProminent) } else { self.buttonStyle(.bordered) }
+        }
+    }
 }
 
 struct SectionHeader: View {
@@ -80,6 +137,7 @@ struct CheckCircle: View {
 
 /// "▶ 25:00" capsule used on rows and in the Focus page.
 struct TimerPill: View {
+    @Environment(\.ledgeTheme) private var theme
     let text: String
     let systemImage: String
     var prominent = false
@@ -93,7 +151,8 @@ struct TimerPill: View {
             }
             .padding(.horizontal, 9)
             .padding(.vertical, 4.5)
-            .background(Capsule().fill(prominent ? Theme.accent : Color.primary.opacity(0.09)))
+            .ledgeGlass(theme, tint: prominent ? theme.accent : nil, interactive: true,
+                        in: Capsule(), fallback: Color.primary.opacity(0.09))
             .foregroundStyle(prominent ? Color.white : Color.primary)
         }
         .buttonStyle(.plain)
@@ -119,16 +178,17 @@ struct Chip: View {
 
 /// Shows what the parser understood: "Tomorrow, 3:00 PM", "Every week", "High priority".
 struct ParsePreview: View {
+    @Environment(\.ledgeTheme) private var theme
     let parsed: ParsedTask
     var body: some View {
         HStack(spacing: 6) {
             if let due = parsed.dueDate {
                 Chip(systemImage: "calendar",
                      text: DueFormatter().describe(due, hasTime: parsed.hasTime),
-                     tint: Theme.accent)
+                     tint: theme.accent)
             }
             if let rec = parsed.recurrence {
-                Chip(systemImage: "repeat", text: rec.label, tint: Theme.accent)
+                Chip(systemImage: "repeat", text: rec.label, tint: theme.accent)
             }
             if parsed.isHighPriority {
                 Chip(systemImage: "exclamationmark", text: "Priority", tint: Theme.overdue)

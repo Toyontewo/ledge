@@ -2,6 +2,7 @@ import LedgeCore
 import SwiftUI
 
 struct FocusPage: View {
+    @Environment(\.ledgeTheme) private var theme
     @Environment(PomodoroController.self) private var pomodoro
     @Environment(AppSettings.self) private var settings
     @Environment(ReminderStore.self) private var store
@@ -18,7 +19,7 @@ struct FocusPage: View {
                     .stroke(Color.primary.opacity(0.08), lineWidth: 9)
                 Circle()
                     .trim(from: 0, to: state.isActive ? pomodoro.progress : 0)
-                    .stroke(state.phase.isBreak ? Color.green : Theme.accent,
+                    .stroke(state.phase.isBreak ? Color.green : theme.accent,
                             style: StrokeStyle(lineWidth: 9, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                     .animation(.linear(duration: 0.9), value: pomodoro.progress)
@@ -70,8 +71,8 @@ struct FocusPage: View {
                         .font(.system(size: 13, weight: .semibold))
                         .frame(width: 110, height: 30)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.accent)
+                .ledgeButtonStyle(theme, prominent: true)
+                .tint(theme.accent)
                 .keyboardShortcut(.space, modifiers: [])
 
                 Button { pomodoro.skip() } label: {
@@ -79,7 +80,7 @@ struct FocusPage: View {
                 }
                 .help("Skip to next phase")
             }
-            .buttonStyle(.bordered)
+            .ledgeButtonStyle(theme)
             .controlSize(.regular)
 
             HStack(spacing: 14) {
@@ -111,7 +112,7 @@ struct FocusPage: View {
                 }
             }
             .padding(12)
-            .background(RoundedRectangle(cornerRadius: 11).fill(Theme.rowFill))
+            .background(RoundedRectangle(cornerRadius: 11).fill(theme.rowFill))
         }
         .padding(.horizontal, 14)
         .padding(.bottom, 14)
@@ -125,6 +126,7 @@ struct FocusPage: View {
 }
 
 private struct Stat: View {
+    @Environment(\.ledgeTheme) private var theme
     let value: String
     let label: String
     var body: some View {
@@ -134,7 +136,7 @@ private struct Stat: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 11).fill(Theme.rowFill))
+        .background(RoundedRectangle(cornerRadius: 11).fill(theme.rowFill))
     }
 }
 

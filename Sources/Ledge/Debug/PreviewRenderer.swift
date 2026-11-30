@@ -51,12 +51,15 @@ enum PreviewRenderer {
         let defaults = UserDefaults(suiteName: "ledge.preview.\(UUID().uuidString)")!
         let settings = AppSettings(defaults: defaults)
         settings.nowTaskID = "1"
+        // Liquid Glass is drawn by the window server, so it can't appear in an offscreen snapshot.
+        settings.glassControls = false
         let pomodoro = PomodoroController(settings: settings)
         let router = PopoverRouter()
 
         func popover() -> some View {
             PopoverView()
                 .environment(store).environment(settings).environment(pomodoro).environment(router)
+                .modifier(ThemeFromSettings(settings: settings))
         }
 
         for appearance in [NSAppearance.Name.aqua, .darkAqua] {
@@ -75,7 +78,11 @@ enum PreviewRenderer {
             router.editingTaskID = "7"
             render(popover(), appearance: appearance, to: dir.appendingPathComponent("editor-\(suffix).png"))
             router.editingTaskID = nil
-            let quick = QuickEntryView(onDone: {}).environment(store).environment(settings).padding(30)
+            let prefs = SettingsView(onHotKeyChange: {}).environment(store).environment(settings)
+                .modifier(ThemeFromSettings(settings: settings))
+            render(prefs, appearance: appearance, to: dir.appendingPathComponent("settings-\(suffix).png"))
+            let quick = QuickEntryView(onDone: {}).environment(store).environment(settings)
+                .modifier(ThemeFromSettings(settings: settings)).padding(30)
             render(quick, appearance: appearance, to: dir.appendingPathComponent("quick-entry-\(suffix).png"))
             let label = HStack(spacing: 18) {
                 MenuBarLabel()

@@ -2,6 +2,7 @@ import LedgeCore
 import SwiftUI
 
 struct TaskRow: View {
+    @Environment(\.ledgeTheme) private var theme
     let item: TaskItem
     var now: Date = Date()
     var showDay = true
@@ -72,6 +73,7 @@ struct TaskRow: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
+            .tint(.secondary)
             .opacity(hovering ? 1 : 0.45)
         }
         .padding(.leading, 8)
@@ -79,7 +81,7 @@ struct TaskRow: View {
         .padding(.vertical, 8)
         .background(
             RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .fill(hovering ? Theme.rowHover : Theme.rowFill)
+                .fill(hovering ? theme.rowHover : theme.rowFill)
         )
         .contentShape(RoundedRectangle(cornerRadius: 11))
         .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hovering = h } }

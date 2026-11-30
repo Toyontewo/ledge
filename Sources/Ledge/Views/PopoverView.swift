@@ -36,7 +36,6 @@ struct PopoverView: View {
 struct PopoverHeader: View {
     @Environment(ReminderStore.self) private var store
     @Environment(PopoverRouter.self) private var router
-    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         @Bindable var router = router
@@ -59,10 +58,7 @@ struct PopoverHeader: View {
             .frame(maxWidth: .infinity)
 
             Menu {
-                Button("Settings…") {
-                    NSApp.activate()
-                    openSettings()
-                }
+                Button("Settings…") { router.openSettings() }
                 .keyboardShortcut(",")
                 Button("Open Reminders") {
                     NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Reminders.app"))
@@ -126,6 +122,7 @@ struct ErrorBanner: View {
 }
 
 struct AccessView: View {
+    @Environment(\.ledgeTheme) private var theme
     @Environment(ReminderStore.self) private var store
 
     var body: some View {
@@ -133,7 +130,7 @@ struct AccessView: View {
             Image(nsImage: LedgeGlyph.image)
                 .resizable()
                 .frame(width: 34, height: 34)
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(theme.accent)
                 .padding(.top, 8)
             Text("Ledge keeps your tasks in Apple Reminders")
                 .font(.system(size: 14, weight: .semibold))

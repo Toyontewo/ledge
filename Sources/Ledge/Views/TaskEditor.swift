@@ -3,6 +3,7 @@ import SwiftUI
 
 /// In-popover detail page, like Stint's habit detail: back button, fields, calendar.
 struct TaskEditor: View {
+    @Environment(\.ledgeTheme) private var theme
     let item: TaskItem
     @Environment(ReminderStore.self) private var store
     @Environment(AppSettings.self) private var settings
@@ -74,7 +75,7 @@ struct TaskEditor: View {
             }
             .controlSize(.small)
             .padding(10)
-            .background(RoundedRectangle(cornerRadius: 11).fill(Theme.rowFill))
+            .background(RoundedRectangle(cornerRadius: 11).fill(theme.rowFill))
 
             VStack(spacing: 8) {
                 HStack {
@@ -101,7 +102,7 @@ struct TaskEditor: View {
             }
             .controlSize(.small)
             .padding(10)
-            .background(RoundedRectangle(cornerRadius: 11).fill(Theme.rowFill))
+            .background(RoundedRectangle(cornerRadius: 11).fill(theme.rowFill))
 
             HStack {
                 Button(role: .destructive) {

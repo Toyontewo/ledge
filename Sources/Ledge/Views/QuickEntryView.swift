@@ -3,6 +3,7 @@ import SwiftUI
 
 /// The global-shortcut capture box. Type, press Return, it's in Reminders.
 struct QuickEntryView: View {
+    @Environment(\.ledgeTheme) private var theme
     let onDone: () -> Void
     @Environment(ReminderStore.self) private var store
     @Environment(AppSettings.self) private var settings
@@ -18,7 +19,7 @@ struct QuickEntryView: View {
             HStack(spacing: 12) {
                 Image(systemName: added ? "checkmark.circle.fill" : "plus.circle.fill")
                     .font(.system(size: 22))
-                    .foregroundStyle(added ? .green : Theme.accent)
+                    .foregroundStyle(added ? .green : theme.accent)
                     .contentTransition(.symbolEffect(.replace))
                 TextField("", text: $text, prompt: Text("New task, e.g. call mom tomorrow 3pm"))
                     .textFieldStyle(.plain)
@@ -45,8 +46,7 @@ struct QuickEntryView: View {
         .padding(.horizontal, 18)
         .padding(.vertical, 16)
         .frame(width: 560)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.primary.opacity(0.1)))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.primary.opacity(0.08)))
         .onAppear(perform: reset)
         .onReceive(NotificationCenter.default.publisher(for: .ledgeQuickEntryShown)) { _ in reset() }
     }

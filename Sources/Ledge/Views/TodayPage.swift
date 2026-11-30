@@ -2,6 +2,7 @@ import LedgeCore
 import SwiftUI
 
 struct AddTaskField: View {
+    @Environment(\.ledgeTheme) private var theme
     @Environment(ReminderStore.self) private var store
     @Environment(AppSettings.self) private var settings
     @ViewState private var text = ""
@@ -15,7 +16,7 @@ struct AddTaskField: View {
             HStack(spacing: 8) {
                 Image(systemName: "plus")
                     .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(theme.accent)
                 TextField("", text: $text, prompt: Text("Add a task, e.g. pay rent fri 9am"))
                     .textFieldStyle(.plain)
                     .font(.system(size: 13.5))
@@ -26,10 +27,12 @@ struct AddTaskField: View {
             }
             .padding(.horizontal, 11)
             .padding(.vertical, 9)
-            .background(
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .strokeBorder(focused ? Theme.accent.opacity(0.6) : Color.primary.opacity(0.1), lineWidth: 1)
-                    .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.primary.opacity(0.03)))
+            .ledgeGlass(theme, in: RoundedRectangle(cornerRadius: 12, style: .continuous),
+                        fallback: Color.primary.opacity(0.03))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(focused ? theme.accent.opacity(0.6) : Color.primary.opacity(theme.useGlass ? 0 : 0.1),
+                                  lineWidth: 1)
             )
             if !text.isEmpty && parsed.hasSchedule || parsed.isHighPriority {
                 ParsePreview(parsed: parsed).padding(.leading, 4)
@@ -39,7 +42,7 @@ struct AddTaskField: View {
             listID = settings.defaultListID
             focused = true
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .ledgePanelShown)) { _ in
             focused = true
         }
     }
@@ -54,6 +57,7 @@ struct AddTaskField: View {
 }
 
 struct TodayPage: View {
+    @Environment(\.ledgeTheme) private var theme
     @Environment(ReminderStore.self) private var store
     @Environment(AppSettings.self) private var settings
     @ViewState private var showDone = false
@@ -77,7 +81,7 @@ struct TodayPage: View {
                     if let nowTask {
                         SectionHeader(title: "Now")
                         TaskRow(item: nowTask, now: now)
-                            .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(Theme.accent.opacity(0.45), lineWidth: 1))
+                            .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(theme.accent.opacity(0.45), lineWidth: 1))
                     }
 
                     SectionHeader(title: "Today", trailing: DueFormatter().longDay(now))
@@ -124,6 +128,7 @@ struct TodayPage: View {
 }
 
 struct EmptyRow: View {
+    @Environment(\.ledgeTheme) private var theme
     let text: String
     var body: some View {
         Text(text)
@@ -132,12 +137,13 @@ struct EmptyRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 12)
             .padding(.vertical, 12)
-            .background(RoundedRectangle(cornerRadius: 11).fill(Theme.rowFill))
+            .background(RoundedRectangle(cornerRadius: 11).fill(theme.rowFill))
     }
 }
 
 /// Compact running-timer bar shown above the list while a session is active.
 struct FocusStrip: View {
+    @Environment(\.ledgeTheme) private var theme
     @Environment(PomodoroController.self) private var pomodoro
     @Environment(PopoverRouter.self) private var router
 
@@ -145,7 +151,7 @@ struct FocusStrip: View {
         if pomodoro.state.isActive {
             HStack(spacing: 8) {
                 Image(systemName: pomodoro.state.phase.isBreak ? "cup.and.saucer.fill" : "timer")
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(theme.accent)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(pomodoro.state.phase.label)
                         .font(.system(size: 11, weight: .semibold))
@@ -166,7 +172,8 @@ struct FocusStrip: View {
             }
             .padding(.horizontal, 11)
             .padding(.vertical, 7)
-            .background(RoundedRectangle(cornerRadius: 11).fill(Theme.accent.opacity(0.1)))
+            .ledgeGlass(theme, tint: theme.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous),
+                        fallback: theme.accent.opacity(0.1))
             .padding(.top, 4)
         }
     }
