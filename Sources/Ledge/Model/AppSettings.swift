@@ -90,6 +90,12 @@ final class AppSettings {
     var hotKey: HotKey { didSet { save(hotKey, "hotKey") } }
     var pomodoro: PomodoroSettings { didSet { save(pomodoro, "pomodoro") } }
     var playSounds: Bool { didSet { defaults.set(playSounds, forKey: "playSounds") } }
+    var soundVolume: Double { didSet { defaults.set(soundVolume, forKey: "soundVolume") } }
+    /// Sound name per event; "None" for silence.
+    var sounds: [String: String] { didSet { defaults.set(sounds, forKey: "sounds") } }
+
+    func sound(for event: SoundEvent) -> String { sounds[event.rawValue] ?? event.defaultSound }
+    func setSound(_ name: String, for event: SoundEvent) { sounds[event.rawValue] = name }
     var nowTaskID: String? { didSet { defaults.set(nowTaskID, forKey: "nowTaskID") } }
     var showAnytime: Bool { didSet { defaults.set(showAnytime, forKey: "showAnytime") } }
 
@@ -118,6 +124,8 @@ final class AppSettings {
         hotKey = Self.load(HotKey.self, "hotKey", defaults) ?? .default
         pomodoro = Self.load(PomodoroSettings.self, "pomodoro", defaults) ?? PomodoroSettings()
         playSounds = defaults.object(forKey: "playSounds") as? Bool ?? true
+        soundVolume = defaults.object(forKey: "soundVolume") as? Double ?? 0.8
+        sounds = defaults.dictionary(forKey: "sounds") as? [String: String] ?? [:]
         nowTaskID = defaults.string(forKey: "nowTaskID")
         showAnytime = defaults.object(forKey: "showAnytime") as? Bool ?? true
         let storedStyle = defaults.string(forKey: "panelStyle").flatMap(PanelStyle.init)

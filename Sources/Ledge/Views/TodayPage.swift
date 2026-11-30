@@ -134,7 +134,7 @@ struct NowCard: View {
                     }
                 }
                 CapsuleButton(title: "Done", systemImage: "checkmark") {
-                    if settings.playSounds { NSSound(named: "Pop")?.play() }
+                    SoundPlayer.play(.complete, settings: settings)
                     if focusing { pomodoro.stop() }
                     if isPinned { settings.nowTaskID = nil }
                     withAnimation(.snappy) { store.setCompleted(item.id, true) }

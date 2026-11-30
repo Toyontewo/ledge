@@ -27,13 +27,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = Self.makeMainMenu(target: self)
         _ = model.panel   // creates the menu bar item
         model.applyHotKey()
+        if let i = CommandLine.arguments.firstIndex(of: "--show-settings") {
+            let pane = CommandLine.arguments.indices.contains(i + 1)
+                ? SettingsPane(rawValue: CommandLine.arguments[i + 1]) : nil
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [model] in model.settingsWindow.show(pane: pane) }
+        }
         if CommandLine.arguments.contains("--show-panel") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [model] in model.panel.show() }
-            if let i = CommandLine.arguments.firstIndex(of: "--dump"), CommandLine.arguments.indices.contains(i + 1) {
-                let path = CommandLine.arguments[i + 1]
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [model] in
-                    try? model.panel.debugDump().write(toFile: path, atomically: true, encoding: .utf8)
-                }
+        }
+        if let i = CommandLine.arguments.firstIndex(of: "--dump"), CommandLine.arguments.indices.contains(i + 1) {
+            let path = CommandLine.arguments[i + 1]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [model] in
+                try? model.panel.debugDump().write(toFile: path, atomically: true, encoding: .utf8)
             }
         }
     }

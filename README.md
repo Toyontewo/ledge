@@ -37,7 +37,9 @@ tax 5th january              send invoice ! tomorrow (! = priority)
 
 Tasks live in Reminders, so they sync to iPhone, iPad and Watch, and Siri can add them. Timed tasks get a Reminders alert, which fires even when Ledge is closed.
 
-**Appearance:** Settings → Appearance. Choose Liquid Glass, Clear Glass, Frosted or Solid, set background opacity (0% fully see-through, 100% solid), toggle glass on buttons and fields, pick an accent colour, and force light or dark. The panel stays open beside Settings while you adjust. Task rows never get glass, so text stays readable.
+**Appearance:** Settings → Appearance (Settings has tabs: General, Appearance, Focus, Sounds, Shortcut). Choose Liquid Glass, Clear Glass, Frosted or Solid, set background opacity (0% fully see-through, 100% solid), toggle glass on buttons and fields, pick an accent colour, and force light or dark. The panel stays open beside Settings while you adjust. Task rows never get glass, so text stays readable.
+
+**Sounds:** Settings → Sounds. Pick a sound (or None) for completing a task, the end of a focus session and the end of a break, from the macOS alert sounds plus anything in `~/Library/Sounds`. Volume and an on/off switch are there too.
 
 **Focus timer:** 25 / 5 / 15 minutes with a long break every 4 sessions by default. Change it in the Focus tab under *Timer lengths* or in Settings. While a timer runs, the menu bar shows the countdown.
 

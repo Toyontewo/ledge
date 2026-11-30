@@ -19,7 +19,7 @@ struct TaskRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 11) {
             CheckCircle(isOn: item.isCompleted, tint: item.list.color.color) {
-                if !item.isCompleted && settings.playSounds { NSSound(named: "Pop")?.play() }
+                if !item.isCompleted { SoundPlayer.play(.complete, settings: settings) }
                 if !item.isCompleted && focusing { pomodoro.stop() }
                 withAnimation(.snappy) { store.setCompleted(item.id, !item.isCompleted) }
             }

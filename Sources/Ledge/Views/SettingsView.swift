@@ -3,13 +3,14 @@ import SwiftUI
 
 /// Settings is split into toolbar tabs (the standard macOS layout) so no pane outgrows the screen.
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, appearance, focus, shortcut
+    case general, appearance, focus, sounds, shortcut
     var id: String { rawValue }
     var title: String {
         switch self {
         case .general: "General"
         case .appearance: "Appearance"
         case .focus: "Focus"
+        case .sounds: "Sounds"
         case .shortcut: "Shortcut"
         }
     }
@@ -18,6 +19,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .general: "gearshape"
         case .appearance: "paintpalette"
         case .focus: "timer"
+        case .sounds: "speaker.wave.2"
         case .shortcut: "command"
         }
     }
@@ -34,6 +36,7 @@ struct SettingsPaneView: View {
             case .general: GeneralPane()
             case .appearance: Form { AppearanceSection(onChange: onAppearanceChange) }
             case .focus: FocusPane()
+            case .sounds: SoundsPane()
             case .shortcut: ShortcutPane(onHotKeyChange: onHotKeyChange)
             }
         }
@@ -86,7 +89,6 @@ struct GeneralPane: View {
                     ForEach(store.lists) { Text($0.title).tag(Optional($0.id)) }
                 }
                 Toggle("Show tasks without a date in Today", isOn: $settings.showAnytime)
-                Toggle("Play sounds", isOn: $settings.playSounds)
                 Toggle("Open at login", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { _, on in
                         loginError = LoginItem.set(on)
@@ -129,6 +131,72 @@ struct FocusPane: View {
                 Toggle("Start breaks automatically", isOn: $settings.pomodoro.autoStartBreaks)
                 Toggle("Start next focus automatically", isOn: $settings.pomodoro.autoStartFocus)
             }
+        }
+    }
+}
+
+struct SoundsPane: View {
+    @Environment(AppSettings.self) private var settings
+
+    var body: some View {
+        @Bindable var settings = settings
+        Form {
+            Section {
+                Toggle("Play sounds", isOn: $settings.playSounds)
+                LabeledContent("Volume") {
+                    Slider(value: $settings.soundVolume, in: 0...1) {
+                        EmptyView()
+                    } minimumValueLabel: {
+                        Image(systemName: "speaker.fill")
+                    } maximumValueLabel: {
+                        Image(systemName: "speaker.wave.3.fill")
+                    } onEditingChanged: { editing in
+                        if !editing { SoundPlayer.play(settings.sound(for: .complete), volume: settings.soundVolume) }
+                    }
+                    .frame(width: 220)
+                }
+                .disabled(!settings.playSounds)
+            }
+            Section {
+                ForEach(SoundEvent.allCases) { event in
+                    SoundPickerRow(event: event)
+                }
+            } footer: {
+                Text("Choosing a sound plays it. Sounds come from macOS; add your own to ~/Library/Sounds.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .disabled(!settings.playSounds)
+        }
+    }
+}
+
+struct SoundPickerRow: View {
+    let event: SoundEvent
+    @Environment(AppSettings.self) private var settings
+
+    var body: some View {
+        let binding = Binding<String>(
+            get: { settings.sound(for: event) },
+            set: { name in
+                settings.setSound(name, for: event)
+                SoundPlayer.play(name, volume: settings.soundVolume)
+            }
+        )
+        HStack {
+            Picker(event.label, selection: binding) {
+                Text("None").tag(SoundPlayer.none)
+                Divider()
+                ForEach(SoundPlayer.available, id: \.self) { Text($0).tag($0) }
+            }
+            Button {
+                SoundPlayer.play(settings.sound(for: event), volume: settings.soundVolume)
+            } label: {
+                Image(systemName: "play.circle")
+            }
+            .buttonStyle(.borderless)
+            .help("Preview")
+            .disabled(settings.sound(for: event) == SoundPlayer.none)
         }
     }
 }

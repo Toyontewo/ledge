@@ -114,7 +114,7 @@ final class PomodoroController {
     }
 
     private func announce(finished phase: PomodoroPhase, next: PomodoroPhase) {
-        if settings.playSounds { NSSound(named: phase == .focus ? "Glass" : "Hero")?.play() }
+        SoundPlayer.play(phase == .focus ? .focusEnd : .breakEnd, settings: settings)
         let content = UNMutableNotificationContent()
         switch phase {
         case .focus:

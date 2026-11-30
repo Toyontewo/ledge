@@ -351,11 +351,18 @@ final class PanelController: NSObject {
             return line + v.subviews.map { tree($0, depth + 1) }.joined()
         }
         let button = statusItem.button?.window?.frame ?? .zero
+        let settingsWin = NSApp.windows.first { $0.contentViewController is SettingsTabController }
+        let screenHeight = NSScreen.main?.visibleFrame.height ?? 0
+        let paneSizes = (settingsWin?.contentViewController as? SettingsTabController)?.tabViewItems
+            .map { "\($0.label): \($0.viewController?.view.fittingSize ?? .zero)" }
+            .joined(separator: ", ") ?? ""
         return """
         statusItem window: \(button)  length: \(statusItem.length)
         panel visible: \(panel.isVisible) key: \(panel.isKeyWindow) frame: \(panel.frame)
         style: \(model.settings.panelStyle) opacity: \(model.settings.panelOpacity)
         last close: \(lastCloseReason)
+        settings window: \(settingsWin.map { "\($0.frame) visible: \($0.isVisible) title: \($0.title)" } ?? "none")  screen visible height: \(screenHeight)
+        panes: \(paneSizes)
         \(tree(background, 0))
         """
     }
