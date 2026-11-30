@@ -12,32 +12,36 @@ struct FocusPage: View {
         @Bindable var settings = settings
         let state = pomodoro.state
         let candidates = store.today(now: Date()) + store.anytime()
+        let ringColor = state.phase.isBreak ? Color.green : theme.accent
 
-        VStack(spacing: 14) {
+        VStack(spacing: 16) {
             ZStack {
                 Circle()
-                    .stroke(Color.primary.opacity(0.08), lineWidth: 9)
+                    .stroke(Color.primary.opacity(0.07), lineWidth: 12)
                 Circle()
-                    .trim(from: 0, to: state.isActive ? pomodoro.progress : 0)
-                    .stroke(state.phase.isBreak ? Color.green : theme.accent,
-                            style: StrokeStyle(lineWidth: 9, lineCap: .round))
+                    .trim(from: 0, to: state.isActive ? max(0.002, pomodoro.progress) : 0)
+                    .stroke(
+                        AngularGradient(colors: [ringColor.opacity(0.55), ringColor],
+                                        center: .center, startAngle: .degrees(0), endAngle: .degrees(360 * max(0.01, pomodoro.progress))),
+                        style: StrokeStyle(lineWidth: 12, lineCap: .round)
+                    )
                     .rotationEffect(.degrees(-90))
-                    .animation(.linear(duration: 0.9), value: pomodoro.progress)
-                VStack(spacing: 4) {
-                    Text(state.phase.label.uppercased())
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .tracking(0.8)
-                        .foregroundStyle(.secondary)
+                    .animation(.linear(duration: 0.95), value: pomodoro.progress)
+                VStack(spacing: 6) {
+                    Label(state.phase.label, systemImage: state.phase.isBreak ? "cup.and.saucer.fill" : "brain.head.profile")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(ringColor)
                     Text(pomodoro.countdown)
-                        .font(.system(size: 40, weight: .semibold, design: .rounded).monospacedDigit())
+                        .font(.system(size: 46, weight: .semibold, design: .rounded).monospacedDigit())
                         .contentTransition(.numericText(countsDown: true))
-                    Text(sessionDots(state))
-                        .font(.system(size: 10))
-                        .foregroundStyle(.secondary)
+                        .animation(.snappy, value: pomodoro.countdown)
+                    SessionSegments(done: state.completedInCycle,
+                                    total: settings.pomodoro.sessionsBeforeLongBreak,
+                                    tint: theme.accent)
                 }
             }
-            .frame(width: 170, height: 170)
-            .padding(.top, 6)
+            .frame(width: 196, height: 196)
+            .padding(.top, 8)
 
             Menu {
                 Button("No task") { pomodoro.startFocusTarget(nil) }
@@ -47,60 +51,52 @@ struct FocusPage: View {
                 }
             } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: "scope").font(.system(size: 11))
-                    Text(pomodoro.taskTitle ?? "Pick a task to focus on")
-                        .font(.system(size: 12, weight: .medium))
+                    Image(systemName: "scope").font(.system(size: 11, weight: .semibold))
+                    Text(pomodoro.taskTitle ?? "Choose a task")
+                        .font(.system(size: 12.5, weight: .medium))
                         .lineLimit(1)
+                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.tertiary)
                 }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .ledgeGlass(theme, in: Capsule(), fallback: Color.primary.opacity(0.06))
             }
             .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
             .fixedSize()
+            .tint(.primary)
 
-            HStack(spacing: 10) {
-                Button { pomodoro.stop() } label: {
-                    Image(systemName: "arrow.counterclockwise").frame(width: 30, height: 30)
-                }
-                .help("Reset")
-                .disabled(!state.isActive && state.completedInCycle == 0)
-
-                Button {
+            HStack(spacing: 18) {
+                CircleButton(systemImage: "arrow.counterclockwise", size: 38, help: "Reset") { pomodoro.stop() }
+                    .disabled(!state.isActive && state.completedInCycle == 0)
+                    .opacity(!state.isActive && state.completedInCycle == 0 ? 0.4 : 1)
+                CircleButton(systemImage: state.isRunning ? "pause.fill" : "play.fill", size: 58, prominent: true,
+                             help: state.isRunning ? "Pause" : "Start") {
                     if state.isActive { pomodoro.toggle() } else { pomodoro.start() }
-                } label: {
-                    Label(state.isRunning ? "Pause" : (state.isActive ? "Resume" : "Start"),
-                          systemImage: state.isRunning ? "pause.fill" : "play.fill")
-                        .font(.system(size: 13, weight: .semibold))
-                        .frame(width: 110, height: 30)
                 }
-                .ledgeButtonStyle(theme, prominent: true)
-                .tint(theme.accent)
                 .keyboardShortcut(.space, modifiers: [])
-
-                Button { pomodoro.skip() } label: {
-                    Image(systemName: "forward.end.fill").frame(width: 30, height: 30)
-                }
-                .help("Skip to next phase")
-            }
-            .ledgeButtonStyle(theme)
-            .controlSize(.regular)
-
-            HStack(spacing: 14) {
-                Stat(value: "\(pomodoro.sessionsToday)", label: "sessions today")
-                Stat(value: "\(pomodoro.minutesToday)", label: "focus minutes")
+                CircleButton(systemImage: "forward.end.fill", size: 38, help: "Skip to next phase") { pomodoro.skip() }
             }
 
-            VStack(alignment: .leading, spacing: 8) {
+            Text(statsLine)
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+
+            VStack(alignment: .leading, spacing: 10) {
                 Button {
                     withAnimation(.snappy) { showLengths.toggle() }
                 } label: {
                     HStack {
-                        Text("Timer lengths").font(.system(size: 12, weight: .medium))
+                        Label("Timer lengths", systemImage: "slider.horizontal.3")
+                            .font(.system(size: 12.5, weight: .medium))
                         Spacer()
                         Text("\(settings.pomodoro.focusMinutes) / \(settings.pomodoro.shortBreakMinutes) / \(settings.pomodoro.longBreakMinutes) min")
-                            .font(.system(size: 11).monospacedDigit())
+                            .font(.system(size: 11.5).monospacedDigit())
                             .foregroundStyle(.secondary)
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(.secondary)
+                            .font(.system(size: 9.5, weight: .bold))
+                            .foregroundStyle(.tertiary)
                             .rotationEffect(.degrees(showLengths ? 90 : 0))
                     }
                     .contentShape(Rectangle())
@@ -109,34 +105,39 @@ struct FocusPage: View {
 
                 if showLengths {
                     PomodoroLengthControls(settings: $settings.pomodoro)
+                        .transition(.opacity)
                 }
             }
             .padding(12)
-            .background(RoundedRectangle(cornerRadius: 11).fill(theme.rowFill))
+            .ledgeGroup(theme)
         }
-        .padding(.horizontal, 14)
-        .padding(.bottom, 14)
+        .padding(.horizontal, Theme.gutter)
+        .padding(.bottom, Theme.gutter)
     }
 
-    private func sessionDots(_ state: PomodoroState) -> String {
-        let n = max(1, settings.pomodoro.sessionsBeforeLongBreak)
-        let done = min(state.completedInCycle, n)
-        return String(repeating: "●", count: done) + String(repeating: "○", count: n - done)
+    private var statsLine: String {
+        let s = pomodoro.sessionsToday
+        if s == 0 { return "No sessions yet today" }
+        return "\(s) session\(s == 1 ? "" : "s") today, \(pomodoro.minutesToday) min focused"
     }
 }
 
-private struct Stat: View {
-    @Environment(\.ledgeTheme) private var theme
-    let value: String
-    let label: String
+/// Session progress toward the long break, as short capsules.
+struct SessionSegments: View {
+    let done: Int
+    let total: Int
+    let tint: Color
+
     var body: some View {
-        VStack(spacing: 1) {
-            Text(value).font(.system(size: 17, weight: .semibold, design: .rounded).monospacedDigit())
-            Text(label).font(.system(size: 10.5)).foregroundStyle(.secondary)
+        HStack(spacing: 4) {
+            ForEach(0..<max(1, total), id: \.self) { i in
+                Capsule()
+                    .fill(i < done ? tint : Color.primary.opacity(0.13))
+                    .frame(width: 14, height: 4)
+            }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 11).fill(theme.rowFill))
+        .animation(.spring(duration: 0.4), value: done)
+        .accessibilityLabel("\(done) of \(total) sessions before the long break")
     }
 }
 

@@ -17,118 +17,112 @@ struct TaskRow: View {
     private var focusing: Bool { pomodoro.isFocusing(on: item.id) }
 
     var body: some View {
-        HStack(spacing: 10) {
-            RoundedRectangle(cornerRadius: 2)
-                .fill(item.list.color.color)
-                .frame(width: 3, height: 26)
-                .opacity(item.isCompleted ? 0.4 : 1)
+        HStack(alignment: .top, spacing: 11) {
+            CheckCircle(isOn: item.isCompleted, tint: item.list.color.color) {
+                if !item.isCompleted && settings.playSounds { NSSound(named: "Pop")?.play() }
+                if !item.isCompleted && focusing { pomodoro.stop() }
+                withAnimation(.snappy) { store.setCompleted(item.id, !item.isCompleted) }
+            }
+            .padding(.top, 1)
 
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 5) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
                     if item.isHighPriority && !item.isCompleted {
-                        Image(systemName: "exclamationmark")
-                            .font(.system(size: 10, weight: .heavy))
+                        Text("!")
+                            .font(.system(size: 13.5, weight: .heavy))
                             .foregroundStyle(Theme.overdue)
                     }
                     Text(item.title)
-                        .font(.system(size: 13.5, weight: .medium))
+                        .font(.system(size: 13.5, weight: .regular))
                         .lineLimit(2)
                         .strikethrough(item.isCompleted, color: .secondary)
                         .foregroundStyle(item.isCompleted ? .secondary : .primary)
                 }
                 metadata
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
 
-            Spacer(minLength: 4)
+            trailing
+        }
+        .padding(.leading, 9)
+        .padding(.trailing, 8)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: Theme.hoverRadius, style: .continuous)
+                .fill(hovering ? theme.rowHover : .clear)
+        )
+        .contentShape(RoundedRectangle(cornerRadius: Theme.hoverRadius))
+        .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hovering = h } }
+        .onTapGesture(count: 2) { router.editingTaskID = item.id }
+        .contextMenu { TaskActions(item: item) }
+        .accessibilityElement(children: .combine)
+    }
 
-            if !item.isCompleted {
-                if focusing {
-                    TimerPill(text: pomodoro.countdown,
-                              systemImage: pomodoro.state.isRunning ? "pause.fill" : "play.fill",
-                              prominent: true) { pomodoro.toggle() }
-                } else if hovering {
-                    TimerPill(text: formatCountdown(settings.pomodoro.duration(of: .focus)),
-                              systemImage: "play.fill") {
-                        pomodoro.startFocus(taskID: item.id, title: item.title)
-                    }
-                    .transition(.opacity)
+    @ViewBuilder private var trailing: some View {
+        HStack(spacing: 4) {
+            if !item.isCompleted && focusing {
+                TimerPill(text: pomodoro.countdown,
+                          systemImage: pomodoro.state.isRunning ? "pause.fill" : "play.fill",
+                          prominent: true) { pomodoro.toggle() }
+            } else if !item.isCompleted && hovering {
+                Button {
+                    pomodoro.startFocus(taskID: item.id, title: item.title)
+                } label: {
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 9, weight: .bold))
+                        .frame(width: 22, height: 22)
+                        .background(Circle().fill(Color.primary.opacity(0.07)))
+                        .contentShape(Circle())
                 }
+                .buttonStyle(.plain)
+                .foregroundStyle(theme.accent)
+                .help("Focus on this for \(settings.pomodoro.focusMinutes) min")
+                .transition(.opacity.combined(with: .scale(scale: 0.8)))
             }
-
-            CheckCircle(isOn: item.isCompleted, tint: item.list.color.color) {
-                if !item.isCompleted && settings.playSounds { NSSound(named: "Pop")?.play() }
-                if !item.isCompleted && focusing { pomodoro.stop() }
-                withAnimation(.snappy) { store.setCompleted(item.id, !item.isCompleted) }
-            }
-
             Menu {
                 TaskActions(item: item)
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 16, height: 20)
+                    .frame(width: 22, height: 22)
                     .contentShape(Rectangle())
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
             .tint(.secondary)
-            .opacity(hovering ? 1 : 0.45)
+            .opacity(hovering ? 1 : 0)
         }
-        .padding(.leading, 8)
-        .padding(.trailing, 10)
-        .padding(.vertical, 8)
-        .background(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .fill(hovering ? theme.rowHover : theme.rowFill)
-        )
-        .contentShape(RoundedRectangle(cornerRadius: 11))
-        .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hovering = h } }
-        .onTapGesture(count: 2) { router.editingTaskID = item.id }
-        .contextMenu { TaskActions(item: item) }
+        .padding(.top, -1)
     }
 
     @ViewBuilder private var metadata: some View {
-        let parts = metadataParts
-        if !parts.isEmpty {
-            HStack(spacing: 4) {
-                ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
-                    if index > 0 { Text("·").foregroundStyle(.tertiary) }
-                    if !part.text.isEmpty {
-                        Text(part.text).foregroundStyle(part.tint ?? .secondary)
-                    }
-                    if let icon = part.icon {
-                        Image(systemName: icon).font(.system(size: 9, weight: .semibold))
-                            .foregroundStyle(.secondary)
+        let f = DueFormatter()
+        HStack(spacing: 9) {
+            if item.isCompleted, let done = item.completionDate {
+                Text("Done \(f.timeLabel(done))")
+            } else if let due = item.due {
+                let text = showDay
+                    ? f.describe(due, hasTime: item.hasTime, now: now)
+                    : (item.hasTime ? f.timeLabel(due) : "All day")
+                HStack(spacing: 3) {
+                    Image(systemName: isOverdue ? "exclamationmark.circle" : (item.hasTime ? "clock" : "calendar"))
+                        .font(.system(size: 9.5, weight: .semibold))
+                    Text(text)
+                    if item.recurrence != nil {
+                        Image(systemName: "repeat").font(.system(size: 9, weight: .semibold))
                     }
                 }
+                .foregroundStyle(isOverdue ? Theme.overdue : .secondary)
             }
-            .font(.system(size: 11))
-            .lineLimit(1)
-        }
-    }
-
-    private struct Part { var icon: String?; var text: String; var tint: Color? }
-
-    private var metadataParts: [Part] {
-        var parts: [Part] = []
-        let formatter = DueFormatter()
-        if item.isCompleted, let done = item.completionDate {
-            parts.append(Part(text: "Done \(formatter.timeLabel(done))"))
-        } else if let due = item.due {
-            let text: String
-            if showDay {
-                text = formatter.describe(due, hasTime: item.hasTime, now: now)
-            } else {
-                text = item.hasTime ? formatter.timeLabel(due) : "All day"
+            Text(item.list.title)
+            if let notes = item.notes, !notes.isEmpty {
+                Image(systemName: "text.alignleft").font(.system(size: 9, weight: .semibold))
             }
-            parts.append(Part(icon: item.recurrence != nil ? "repeat" : nil, text: text,
-                              tint: isOverdue ? Theme.overdue : nil))
         }
-        let hasNotes = !(item.notes ?? "").isEmpty
-        parts.append(Part(icon: hasNotes ? "note.text" : nil, text: item.list.title))
-        return parts
+        .font(.system(size: 11.5))
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
     }
 }
 

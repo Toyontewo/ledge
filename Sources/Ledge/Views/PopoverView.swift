@@ -43,44 +43,44 @@ struct PopoverHeader: View {
         let remaining = store.remainingTodayCount(now: now)
         let done = store.doneToday.count
 
-        HStack(spacing: 10) {
-            Text("\(done)/\(done + remaining)")
-                .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                .foregroundStyle(.secondary)
-                .frame(width: 44, alignment: .leading)
-                .help("Done today / total today")
-
-            Picker("", selection: $router.tab) {
-                ForEach(PopoverRouter.Tab.allCases) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(maxWidth: .infinity)
-
-            Menu {
-                Button("Settings…") { router.openSettings() }
-                .keyboardShortcut(",")
-                Button("Open Reminders") {
-                    NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Reminders.app"))
+        VStack(spacing: 12) {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(now.formatted(.dateTime.weekday(.wide)))
+                        .font(.system(size: 21, weight: .bold))
+                    Text(now.formatted(.dateTime.day().month(.wide)))
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(.secondary)
                 }
-                Button("Refresh") { store.refresh() }
-                    .keyboardShortcut("r")
-                Divider()
-                Button("Quit Ledge") { NSApp.terminate(nil) }
-                    .keyboardShortcut("q")
-            } label: {
-                Image(systemName: "ellipsis.circle")
-                    .font(.system(size: 14))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 44, alignment: .trailing)
+                Spacer()
+                ProgressRing(done: done, total: done + remaining)
+                Menu {
+                    Button("Settings…") { router.openSettings() }
+                        .keyboardShortcut(",")
+                    Button("Open Reminders") {
+                        NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Reminders.app"))
+                    }
+                    Button("Refresh") { store.refresh() }
+                        .keyboardShortcut("r")
+                    Divider()
+                    Button("Quit Ledge") { NSApp.terminate(nil) }
+                        .keyboardShortcut("q")
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 13, weight: .semibold))
+                        .frame(width: 28, height: 28)
+                        .contentShape(Circle())
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .tint(.secondary)
             }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
+            LedgeTabBar(selection: $router.tab)
         }
-        .padding(.horizontal, 14)
-        .padding(.top, 12)
-        .padding(.bottom, 8)
+        .padding(.horizontal, Theme.gutter)
+        .padding(.top, 14)
+        .padding(.bottom, 10)
     }
 }
 
@@ -115,7 +115,7 @@ struct ErrorBanner: View {
                 .foregroundStyle(.secondary)
         }
         .padding(10)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Theme.overdue.opacity(0.12)))
+        .background(RoundedRectangle(cornerRadius: Theme.groupRadius, style: .continuous).fill(Theme.overdue.opacity(0.12)))
         .padding(.horizontal, 12)
         .padding(.bottom, 12)
     }

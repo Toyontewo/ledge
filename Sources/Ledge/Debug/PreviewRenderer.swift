@@ -78,9 +78,11 @@ enum PreviewRenderer {
             router.editingTaskID = "7"
             render(popover(), appearance: appearance, to: dir.appendingPathComponent("editor-\(suffix).png"))
             router.editingTaskID = nil
-            let prefs = SettingsView(onHotKeyChange: {}).environment(store).environment(settings)
-                .modifier(ThemeFromSettings(settings: settings))
-            render(prefs, appearance: appearance, to: dir.appendingPathComponent("settings-\(suffix).png"))
+            for pane in SettingsPane.allCases {
+                let prefs = SettingsPaneView(pane: pane).environment(store).environment(settings)
+                    .modifier(ThemeFromSettings(settings: settings))
+                render(prefs, appearance: appearance, to: dir.appendingPathComponent("settings-\(pane.rawValue)-\(suffix).png"))
+            }
             let quick = QuickEntryView(onDone: {}).environment(store).environment(settings)
                 .modifier(ThemeFromSettings(settings: settings)).padding(30)
             render(quick, appearance: appearance, to: dir.appendingPathComponent("quick-entry-\(suffix).png"))

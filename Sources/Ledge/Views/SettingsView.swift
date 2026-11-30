@@ -1,9 +1,61 @@
 import LedgeCore
 import SwiftUI
 
-struct SettingsView: View {
-    let onHotKeyChange: () -> Void
+/// Settings is split into toolbar tabs (the standard macOS layout) so no pane outgrows the screen.
+enum SettingsPane: String, CaseIterable, Identifiable {
+    case general, appearance, focus, shortcut
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .general: "General"
+        case .appearance: "Appearance"
+        case .focus: "Focus"
+        case .shortcut: "Shortcut"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .general: "gearshape"
+        case .appearance: "paintpalette"
+        case .focus: "timer"
+        case .shortcut: "command"
+        }
+    }
+}
+
+struct SettingsPaneView: View {
+    let pane: SettingsPane
+    var onHotKeyChange: () -> Void = {}
     var onAppearanceChange: () -> Void = {}
+
+    var body: some View {
+        Group {
+            switch pane {
+            case .general: GeneralPane()
+            case .appearance: Form { AppearanceSection(onChange: onAppearanceChange) }
+            case .focus: FocusPane()
+            case .shortcut: ShortcutPane(onHotKeyChange: onHotKeyChange)
+            }
+        }
+        .formStyle(.grouped)
+        .scrollDisabled(true)
+        .frame(width: 480)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// All panes stacked, used only for preview screenshots.
+struct SettingsView: View {
+    var onHotKeyChange: () -> Void = {}
+    var onAppearanceChange: () -> Void = {}
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(SettingsPane.allCases) { SettingsPaneView(pane: $0) }
+        }
+    }
+}
+
+struct GeneralPane: View {
     @Environment(ReminderStore.self) private var store
     @Environment(AppSettings.self) private var settings
     @ViewState private var launchAtLogin = LoginItem.isEnabled
@@ -12,7 +64,20 @@ struct SettingsView: View {
     var body: some View {
         @Bindable var settings = settings
         Form {
-            Section("General") {
+            Section {
+                HStack(spacing: 12) {
+                    Image(nsImage: NSApp.applicationIconImage ?? NSImage())
+                        .resizable()
+                        .frame(width: 44, height: 44)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Ledge").font(.system(size: 15, weight: .semibold))
+                        Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"). Tasks live in Apple Reminders.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            Section {
                 Picker("Menu bar shows", selection: $settings.menuBarStyle) {
                     ForEach(MenuBarStyle.allCases) { Text($0.label).tag($0) }
                 }
@@ -31,22 +96,22 @@ struct SettingsView: View {
                     Text(loginError).font(.caption).foregroundStyle(.red)
                 }
             }
-
-            AppearanceSection(onChange: onAppearanceChange)
-
-            Section("Quick entry") {
-                LabeledContent("Shortcut") {
-                    HotKeyRecorder(hotKey: $settings.hotKey, onChange: onHotKeyChange)
+            Section {
+                Button("Open Reminders privacy settings") {
+                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Reminders")!)
                 }
-                if HotKeyCenter.shared.lastStatus != noErr {
-                    Text("macOS refused this shortcut. Another app may already use it.")
-                        .font(.caption).foregroundStyle(.red)
-                }
-                Text("Press the shortcut anywhere to add a task. Try “pay rent fri 9am”, “gym every mon”, “call mom tonight”, or add “!” for priority.")
-                    .font(.caption).foregroundStyle(.secondary)
             }
+        }
+    }
+}
 
-            Section("Focus timer") {
+struct FocusPane: View {
+    @Environment(AppSettings.self) private var settings
+
+    var body: some View {
+        @Bindable var settings = settings
+        Form {
+            Section {
                 Stepper(value: $settings.pomodoro.focusMinutes, in: 5...120, step: 5) {
                     LabeledContent("Focus", value: "\(settings.pomodoro.focusMinutes) min")
                 }
@@ -59,20 +124,41 @@ struct SettingsView: View {
                 Stepper(value: $settings.pomodoro.sessionsBeforeLongBreak, in: 2...8) {
                     LabeledContent("Long break every", value: "\(settings.pomodoro.sessionsBeforeLongBreak) sessions")
                 }
+            }
+            Section {
                 Toggle("Start breaks automatically", isOn: $settings.pomodoro.autoStartBreaks)
                 Toggle("Start next focus automatically", isOn: $settings.pomodoro.autoStartFocus)
             }
+        }
+    }
+}
 
+struct ShortcutPane: View {
+    let onHotKeyChange: () -> Void
+    @Environment(AppSettings.self) private var settings
+
+    var body: some View {
+        @Bindable var settings = settings
+        Form {
             Section {
-                LabeledContent("Storage", value: "Apple Reminders")
-                Button("Open Reminders privacy settings") {
-                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Reminders")!)
+                LabeledContent("Quick add") {
+                    HotKeyRecorder(hotKey: $settings.hotKey, onChange: onHotKeyChange)
                 }
+                if HotKeyCenter.shared.lastStatus != noErr {
+                    Text("macOS refused this shortcut. Another app may already use it.")
+                        .font(.caption).foregroundStyle(.red)
+                }
+            } footer: {
+                Text("Press it in any app to add a task. Try “pay rent fri 9am”, “gym every mon”, “call mom tonight”, or add “!” for priority.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("In the panel") {
+                LabeledContent("Today, Upcoming, Focus", value: "⌘1  ⌘2  ⌘3")
+                LabeledContent("Start or pause timer (Focus tab)", value: "Space")
+                LabeledContent("Back or close", value: "Esc")
+                LabeledContent("Settings", value: "⌘,")
             }
         }
-        .formStyle(.grouped)
-        .frame(width: 460)
-        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -208,8 +294,6 @@ struct AppearanceSection: View {
                 Spacer()
                 Button("Reset to recommended") { settings.resetAppearance() }
             }
-        } header: {
-            Text("Appearance")
         } footer: {
             Text("The panel stays open beside this window while you adjust these.")
                 .font(.caption)

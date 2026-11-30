@@ -29,25 +29,26 @@ struct TaskEditor: View {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 12, weight: .semibold))
                         .frame(width: 26, height: 26)
-                        .background(Circle().fill(Color.primary.opacity(0.08)))
+                        .ledgeGlass(theme, interactive: true, in: Circle(), fallback: Color.primary.opacity(0.08))
+                        .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
                 .keyboardShortcut(.cancelAction)
 
                 Circle().fill(store.list(id: draft.listID)?.color.color ?? item.list.color.color)
                     .frame(width: 9, height: 9)
-                Text("Edit task").font(.system(size: 13, weight: .semibold))
+                Text("Edit task").font(.system(size: 14, weight: .semibold))
                 Spacer()
-                Button("Save") { save() }
+                CapsuleButton(title: "Save", prominent: true) { save() }
                     .keyboardShortcut(.defaultAction)
-                    .controlSize(.small)
                     .disabled(draft.title.trimmingCharacters(in: .whitespaces).isEmpty)
             }
 
             TextField("Title", text: $draft.title)
                 .textFieldStyle(.plain)
-                .font(.system(size: 16, weight: .semibold))
+                .font(.system(size: 18, weight: .semibold))
                 .focused($titleFocused)
+                .focusEffectDisabled()
 
             TextField("Notes", text: $draft.notes, axis: .vertical)
                 .textFieldStyle(.plain)
@@ -75,7 +76,7 @@ struct TaskEditor: View {
             }
             .controlSize(.small)
             .padding(10)
-            .background(RoundedRectangle(cornerRadius: 11).fill(theme.rowFill))
+            .ledgeGroup(theme)
 
             VStack(spacing: 8) {
                 HStack {
@@ -102,7 +103,7 @@ struct TaskEditor: View {
             }
             .controlSize(.small)
             .padding(10)
-            .background(RoundedRectangle(cornerRadius: 11).fill(theme.rowFill))
+            .ledgeGroup(theme)
 
             HStack {
                 Button(role: .destructive) {

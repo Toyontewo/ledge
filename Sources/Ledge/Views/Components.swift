@@ -6,22 +6,31 @@ import SwiftUI
 /// still builds with just the Command Line Tools.
 typealias ViewState = SwiftUI.State
 
+/// Layout constants. Shape rule: containers use `Theme.groupRadius` (14), anything you can
+/// press or type into is a capsule or circle, and hover highlights inside a group use 10.
 enum Theme {
-    static let overdue = Color(red: 0.88, green: 0.56, blue: 0.10)
-    static let popoverWidth: CGFloat = 368
+    static let overdue = Color(red: 0.90, green: 0.55, blue: 0.08)
+    static let popoverWidth: CGFloat = 372
+    static let groupRadius: CGFloat = 14
+    static let hoverRadius: CGFloat = 10
+    static let gutter: CGFloat = 14
 }
 
 /// Appearance values that follow the user's preferences. Read with `@Environment(\.ledgeTheme)`.
 struct LedgeTheme: Equatable {
     var accent: Color = AccentChoice.blue.color
-    /// Glass on controls (add field, timer pills, buttons). Content rows stay plain, per Apple's guidance.
+    /// Glass on controls (add field, tabs, pills, buttons). Content rows stay plain, per Apple's guidance.
     var glassControls = true
-    /// How see-through the panel is; rows get more contrast when it's low.
+    /// How see-through the panel is; groups get more contrast when it's low.
     var panelOpacity = AppSettings.defaultOpacity
     var isGlassBackground = true
 
-    var rowFill: Color { Color.primary.opacity(isGlassBackground && panelOpacity < 0.6 ? 0.07 : 0.045) }
-    var rowHover: Color { Color.primary.opacity(isGlassBackground && panelOpacity < 0.6 ? 0.12 : 0.085) }
+    private var seeThrough: Bool { isGlassBackground && panelOpacity < 0.6 }
+    /// Fill behind a group of rows.
+    var groupFill: Color { Color.primary.opacity(seeThrough ? 0.065 : 0.045) }
+    var rowFill: Color { groupFill }
+    var rowHover: Color { Color.primary.opacity(seeThrough ? 0.07 : 0.055) }
+    var separator: Color { Color.primary.opacity(0.08) }
     var useGlass: Bool {
         if #available(macOS 26, *) { return glassControls }
         return false
@@ -69,73 +78,102 @@ extension View {
             if prominent { self.buttonStyle(.borderedProminent) } else { self.buttonStyle(.bordered) }
         }
     }
+
+    /// A rounded group container (the only "card" shape in the app).
+    func ledgeGroup(_ theme: LedgeTheme) -> some View {
+        background(RoundedRectangle(cornerRadius: Theme.groupRadius, style: .continuous).fill(theme.groupFill))
+    }
 }
 
+/// Plain sentence-case section title. No uppercase tracking: the list itself carries the structure.
 struct SectionHeader: View {
     let title: String
     var trailing: String?
     var count: Int?
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title.uppercased())
-                .font(.system(size: 10.5, weight: .semibold))
-                .tracking(0.6)
-                .foregroundStyle(.secondary)
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(title)
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(.primary.opacity(0.8))
             if let count {
                 Text("\(count)")
-                    .font(.system(size: 10.5, weight: .semibold).monospacedDigit())
+                    .font(.system(size: 12, weight: .medium).monospacedDigit())
                     .foregroundStyle(.tertiary)
             }
             Spacer()
             if let trailing {
                 Text(trailing)
-                    .font(.system(size: 11))
+                    .font(.system(size: 11.5))
                     .foregroundStyle(.secondary)
             }
         }
         .padding(.horizontal, 4)
-        .padding(.top, 10)
-        .padding(.bottom, 2)
+        .padding(.top, 12)
+        .padding(.bottom, 5)
     }
 }
 
-/// Round checkbox. Fills with the list color, then reports after a short beat
-/// so the tick is visible before the row moves.
+/// Rows stacked in one rounded group with inset hairlines, like a Reminders list.
+struct TaskGroup: View {
+    @Environment(\.ledgeTheme) private var theme
+    let items: [TaskItem]
+    var now: Date = Date()
+    var showDay: (TaskItem) -> Bool = { _ in true }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                TaskRow(item: item, now: now, showDay: showDay(item))
+                if index < items.count - 1 {
+                    Rectangle().fill(theme.separator).frame(height: 1).padding(.leading, 43).padding(.trailing, 12)
+                }
+            }
+        }
+        .padding(4)
+        .ledgeGroup(theme)
+    }
+}
+
+/// Round checkbox in the list colour. Fills and draws a tick, then reports after a short
+/// beat so the completion is seen before the row moves.
 struct CheckCircle: View {
     let isOn: Bool
     let tint: Color
+    var size: CGFloat = 19
     let action: () -> Void
     @ViewState private var pressed = false
+    @ViewState private var hovering = false
 
     var body: some View {
         Button {
-            withAnimation(.spring(duration: 0.25)) { pressed.toggle() }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) { action() }
+            withAnimation(.spring(duration: 0.3, bounce: 0.35)) { pressed.toggle() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) { action() }
         } label: {
             let filled = isOn != pressed
             ZStack {
                 Circle()
-                    .strokeBorder(filled ? tint : Color.secondary.opacity(0.55), lineWidth: 1.5)
-                    .background(Circle().fill(filled ? tint : .clear))
-                if filled {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 9.5, weight: .bold))
-                        .foregroundStyle(.white)
-                        .transition(.scale.combined(with: .opacity))
-                }
+                    .strokeBorder(filled ? tint : tint.opacity(hovering ? 0.9 : 0.55), lineWidth: 1.6)
+                    .background(Circle().fill(filled ? tint : tint.opacity(hovering ? 0.12 : 0)))
+                Image(systemName: "checkmark")
+                    .font(.system(size: size * 0.48, weight: .bold))
+                    .foregroundStyle(.white)
+                    .scaleEffect(filled ? 1 : 0.3)
+                    .opacity(filled ? 1 : 0)
             }
-            .frame(width: 20, height: 20)
-            .contentShape(Circle())
+            .frame(width: size, height: size)
+            .scaleEffect(pressed ? 1.08 : 1)
+            .contentShape(Circle().inset(by: -6))
         }
         .buttonStyle(.plain)
+        .onHover { hovering = $0 }
         .onChange(of: isOn) { pressed = false }
         .help(isOn ? "Mark as not done" : "Mark as done")
         .accessibilityLabel(isOn ? "Completed" : "Not completed")
     }
 }
 
-/// "▶ 25:00" capsule used on rows and in the Focus page.
+/// "▶ 25:00" capsule used on rows and in the Now card.
 struct TimerPill: View {
     @Environment(\.ledgeTheme) private var theme
     let text: String
@@ -145,17 +183,138 @@ struct TimerPill: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 4) {
+            HStack(spacing: 5) {
                 Image(systemName: systemImage).font(.system(size: 8.5, weight: .bold))
                 Text(text).font(.system(size: 11.5, weight: .semibold).monospacedDigit())
             }
-            .padding(.horizontal, 9)
-            .padding(.vertical, 4.5)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
             .ledgeGlass(theme, tint: prominent ? theme.accent : nil, interactive: true,
-                        in: Capsule(), fallback: Color.primary.opacity(0.09))
+                        in: Capsule(), fallback: Color.primary.opacity(0.08))
             .foregroundStyle(prominent ? Color.white : Color.primary)
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Round icon button (glass when enabled).
+struct CircleButton: View {
+    @Environment(\.ledgeTheme) private var theme
+    let systemImage: String
+    var size: CGFloat = 28
+    var prominent = false
+    var help: String = ""
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: size * 0.4, weight: .semibold))
+                .foregroundStyle(prominent ? Color.white : Color.primary.opacity(0.8))
+                .frame(width: size, height: size)
+                .ledgeGlass(theme, tint: prominent ? theme.accent : nil, interactive: true,
+                            in: Circle(), fallback: prominent ? theme.accent : Color.primary.opacity(0.07))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+    }
+}
+
+/// Capsule text button with optional icon.
+struct CapsuleButton: View {
+    @Environment(\.ledgeTheme) private var theme
+    let title: String
+    var systemImage: String?
+    var prominent = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                if let systemImage { Image(systemName: systemImage).font(.system(size: 10, weight: .bold)) }
+                Text(title).font(.system(size: 12, weight: .semibold).monospacedDigit())
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .foregroundStyle(prominent ? Color.white : Color.primary)
+            .ledgeGlass(theme, tint: prominent ? theme.accent : nil, interactive: true,
+                        in: Capsule(), fallback: prominent ? theme.accent : Color.primary.opacity(0.08))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Segmented control with a sliding selection, icons plus labels.
+struct LedgeTabBar: View {
+    @Environment(\.ledgeTheme) private var theme
+    @Environment(\.colorScheme) private var scheme
+    @Binding var selection: PopoverRouter.Tab
+    @Namespace private var ns
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(PopoverRouter.Tab.allCases) { tab in
+                let selected = tab == selection
+                Button {
+                    withAnimation(.spring(duration: 0.32, bounce: 0.18)) { selection = tab }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: tab.symbol).font(.system(size: 11, weight: .semibold))
+                        Text(tab.rawValue).font(.system(size: 12.5, weight: .semibold))
+                    }
+                    .foregroundStyle(selected ? Color.primary : Color.secondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+                    .background {
+                        if selected {
+                            Capsule()
+                                .fill(scheme == .dark ? Color.white.opacity(0.14) : Color.white.opacity(0.92))
+                                .shadow(color: .black.opacity(scheme == .dark ? 0 : 0.08), radius: 2, y: 1)
+                                .matchedGeometryEffect(id: "selection", in: ns)
+                        }
+                    }
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut(tab.shortcut, modifiers: .command)
+            }
+        }
+        .padding(3)
+        .ledgeGlass(theme, in: Capsule(), fallback: Color.primary.opacity(0.06))
+    }
+}
+
+/// Small done/total ring for the header.
+struct ProgressRing: View {
+    @Environment(\.ledgeTheme) private var theme
+    let done: Int
+    let total: Int
+    var size: CGFloat = 36
+
+    private var fraction: Double { total == 0 ? 0 : Double(done) / Double(total) }
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(Color.primary.opacity(0.09), lineWidth: 4)
+            Circle()
+                .trim(from: 0, to: fraction)
+                .stroke(theme.accent, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .animation(.spring(duration: 0.6), value: fraction)
+            if total > 0 && done == total {
+                Image(systemName: "checkmark").font(.system(size: size * 0.32, weight: .bold)).foregroundStyle(theme.accent)
+            } else {
+                Text("\(done)/\(total)")
+                    .font(.system(size: size * 0.27, weight: .semibold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: size, height: size)
+        .help("\(done) of \(total) done today")
+        .accessibilityLabel("\(done) of \(total) tasks done today")
     }
 }
 
@@ -169,14 +328,14 @@ struct Chip: View {
             Image(systemName: systemImage).font(.system(size: 9.5, weight: .semibold))
             Text(text).font(.system(size: 11, weight: .medium))
         }
-        .padding(.horizontal, 7)
-        .padding(.vertical, 3)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3.5)
         .background(Capsule().fill(tint.opacity(0.13)))
         .foregroundStyle(tint)
     }
 }
 
-/// Shows what the parser understood: "Tomorrow, 3:00 PM", "Every week", "High priority".
+/// Shows what the parser understood: "Tomorrow, 3:00 PM", "Every week", "Priority".
 struct ParsePreview: View {
     @Environment(\.ledgeTheme) private var theme
     let parsed: ParsedTask
@@ -194,6 +353,7 @@ struct ParsePreview: View {
                 Chip(systemImage: "exclamationmark", text: "Priority", tint: Theme.overdue)
             }
         }
+        .transition(.opacity.combined(with: .move(edge: .top)))
     }
 }
 
@@ -204,22 +364,19 @@ struct ListMenu: View {
 
     var body: some View {
         let current = store.list(id: listID) ?? store.list(id: store.defaultListID)
-        HStack(spacing: 4) {
-        Circle().fill(current?.color.color ?? .gray).frame(width: 7, height: 7)
-        Menu {
-            ForEach(store.lists) { list in
-                Button {
-                    listID = list.id
-                } label: {
-                    Text(list.title)
+        HStack(spacing: 5) {
+            Circle().fill(current?.color.color ?? .gray).frame(width: 7, height: 7)
+            Menu {
+                ForEach(store.lists) { list in
+                    Button(list.title) { listID = list.id }
                 }
+            } label: {
+                Text(current?.title ?? "List").font(.system(size: 11.5, weight: .medium)).lineLimit(1)
             }
-        } label: {
-            Text(current?.title ?? "List").font(.system(size: 11)).lineLimit(1)
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .tint(.secondary)
         }
         .help("Reminders list")
     }

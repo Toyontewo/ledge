@@ -37,6 +37,20 @@ final class PopoverRouter {
     enum Tab: String, CaseIterable, Identifiable {
         case today = "Today", upcoming = "Upcoming", focus = "Focus"
         var id: String { rawValue }
+        var symbol: String {
+            switch self {
+            case .today: "sun.max"
+            case .upcoming: "calendar"
+            case .focus: "timer"
+            }
+        }
+        var shortcut: KeyEquivalent {
+            switch self {
+            case .today: "1"
+            case .upcoming: "2"
+            case .focus: "3"
+            }
+        }
     }
 
     var tab: Tab = .today
