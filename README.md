@@ -1,5 +1,61 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<img src="assets/icon.svg" width="64" height="64" alt="Ledge icon">
 
-# to-do app
+# Ledge
 
-Created in [T3 Code](https://t3.codes).
+A menu bar task manager for macOS, backed by Apple Reminders. Capture in two seconds, tick off in one click, run a focus timer on whatever you're doing. No main window, no account.
+
+## Install
+
+Needs macOS 15+ and the Xcode Command Line Tools (`xcode-select --install`). Full Xcode is not required.
+
+```sh
+scripts/build-app.sh --install   # builds, copies to ~/Applications/Ledge.app, launches
+```
+
+On first open, click **Connect Reminders**. To start at login: Settings → General → Open at login.
+
+## Using it
+
+| Action | How |
+| --- | --- |
+| Open the list | Click the ✓ in the menu bar |
+| Add a task from anywhere | **⌥Space**, type, Return (change in Settings) |
+| Complete | Click the circle |
+| Edit | Double-click a row, or ⋯ → Edit |
+| Snooze, move, pin, prioritise | Right-click a row, or ⋯ |
+| Focus on a task | Hover a row → ▶ 25:00 |
+
+Typing understands dates, times and repeats:
+
+```
+call mom tomorrow 3pm        pay rent fri            gym every mon 7am
+dentist tmr at 9:30          standup today at 3      meds daily 8pm
+take out trash tonight       follow up in 3 days     check oven in 20 min
+tax 5th january              send invoice ! tomorrow (! = priority)
+```
+
+Tasks live in Reminders, so they sync to iPhone, iPad and Watch, and Siri can add them. Timed tasks get a Reminders alert, which fires even when Ledge is closed.
+
+**Focus timer:** 25 / 5 / 15 minutes with a long break every 4 sessions by default. Change it in the Focus tab under *Timer lengths* or in Settings. While a timer runs, the menu bar shows the countdown.
+
+## Development
+
+```sh
+swift build                                 # debug build
+swift run LedgeChecks                       # core test suite (parser, timer, formatting)
+.build/debug/Ledge --render-previews out/   # PNG screenshots of every screen with sample data
+scripts/build-app.sh                        # release .app in build/
+```
+
+Layout:
+
+```
+Sources/LedgeCore/     parser, due-date logic, Pomodoro state machine (pure Swift, no UI)
+Sources/Ledge/Model/   ReminderStore (EventKit), settings, Pomodoro controller
+Sources/Ledge/Views/   SwiftUI popover pages, editor, quick entry, settings
+Sources/Ledge/System/  global hotkey, quick-entry panel, menu bar glyph, login item
+Sources/LedgeChecks/   dependency-free test runner
+scripts/               build-app.sh, make-icon.swift
+```
+
+See [PLAN.md](PLAN.md) for the roadmap.
