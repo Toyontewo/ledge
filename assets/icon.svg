@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#dc2626"/>
-  <text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="26" font-weight="600" fill="#ffffff">TD</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5CA8F5"/><stop offset="1" stop-color="#1F5FD1"/></linearGradient></defs>
+  <rect width="100" height="100" rx="22.5" fill="url(#g)"/>
+  <rect x="18" y="67" width="64" height="7" rx="3.5" fill="#fff" opacity=".96"/>
+  <path d="M32 46 L44 58 L69 29" fill="none" stroke="#fff" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
