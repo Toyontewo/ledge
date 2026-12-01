@@ -237,8 +237,11 @@ final class ReminderStore {
         refresh()
     }
 
-    /// Sets the due date and keeps a single alarm at the due time, so Reminders
-    /// notifies on Mac, iPhone and Watch even when Ledge isn't running.
+    /// Minutes before a timed task's due time for an extra heads-up alarm (0 = none).
+    @ObservationIgnored var dueLeadMinutes: () -> Int = { 0 }
+
+    /// Sets the due date and its alarms (one at the due time, plus an optional heads-up),
+    /// so Reminders notifies on Mac, iPhone and Watch even when Ledge isn't running.
     private func applyDue(_ date: Date?, hasTime: Bool, to r: EKReminder) {
         r.alarms?.forEach { r.removeAlarm($0) }
         guard let date else {
@@ -253,7 +256,11 @@ final class ReminderStore {
         comps.calendar = .current
         comps.timeZone = hasTime ? .current : nil
         r.dueDateComponents = comps
-        if hasTime { r.addAlarm(EKAlarm(absoluteDate: date)) }
+        if hasTime {
+            r.addAlarm(EKAlarm(absoluteDate: date))
+            let lead = dueLeadMinutes()
+            if lead > 0 { r.addAlarm(EKAlarm(relativeOffset: TimeInterval(-lead * 60))) }
+        }
     }
 
     // MARK: - Derived

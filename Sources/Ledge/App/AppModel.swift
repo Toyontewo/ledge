@@ -1,4 +1,5 @@
 import AppKit
+import LedgeCore
 import SwiftUI
 
 /// Owns the long-lived objects shared by the menu bar popover, quick entry and settings.
@@ -8,6 +9,7 @@ final class AppModel {
     let store: ReminderStore
     let pomodoro: PomodoroController
     let router = PopoverRouter()
+    let notifier = Notifier()
     private(set) lazy var quickEntry = QuickEntryController(model: self)
     private(set) lazy var panel = PanelController(model: self)
     private(set) lazy var settingsWindow = SettingsWindowController(model: self)
@@ -17,6 +19,35 @@ final class AppModel {
         self.store = store
         self.pomodoro = PomodoroController(settings: settings)
         router.openSettings = { [weak self] in self?.showSettings() }
+        store.dueLeadMinutes = { [settings] in settings.dueLeadMinutes }
+    }
+
+    /// Notifications, check-ins and their buttons. Not called for preview rendering.
+    func startAlerts() {
+        pomodoro.notifier = notifier
+        settings.onTimingChange = { [weak self] in self?.pomodoro.reschedule() }
+        pomodoro.onSessionEnded = { [weak self] in
+            guard let self else { return }
+            self.router.tab = .focus
+            self.panel.showWithoutFocus()
+        }
+        pomodoro.onCompleteTask = { [weak self] id in
+            guard let self else { return }
+            SoundPlayer.play(.complete, settings: self.settings)
+            self.store.setCompleted(id, true)
+        }
+        notifier.onAction = { [weak self] action, _ in
+            guard let self else { return }
+            self.pomodoro.handle(action)
+            if action == .open {
+                self.router.tab = .focus
+                self.panel.show()
+            }
+        }
+        notifier.setUp()
+        // The timer doesn't survive a relaunch, so drop anything a previous run left scheduled.
+        pomodoro.reschedule()
+        notifier.clearDelivered(PlannedAlert.allIDs)
     }
 
     func showSettings() {

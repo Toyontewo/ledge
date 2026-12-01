@@ -21,24 +21,48 @@ enum Entry {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let model = AppModel(settings: AppSettings(), store: ReminderStore())
+    let model = AppModel(
+        settings: AppSettings(),
+        store: CommandLine.arguments.contains("--sample-data") ? PreviewRenderer.sampleStore() : ReminderStore()
+    )
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = Self.makeMainMenu(target: self)
         _ = model.panel   // creates the menu bar item
         model.applyHotKey()
+        model.startAlerts()
         if let i = CommandLine.arguments.firstIndex(of: "--show-settings") {
             let pane = CommandLine.arguments.indices.contains(i + 1)
                 ? SettingsPane(rawValue: CommandLine.arguments[i + 1]) : nil
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [model] in model.settingsWindow.show(pane: pane) }
+        }
+        if let i = CommandLine.arguments.firstIndex(of: "--focus-ends-in"),
+           CommandLine.arguments.indices.contains(i + 1), let seconds = Double(CommandLine.arguments[i + 1]) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [model] in model.pomodoro.debugStartEnding(in: seconds) }
+        }
+        if let i = CommandLine.arguments.firstIndex(of: "--trace-tabs"), CommandLine.arguments.indices.contains(i + 1) {
+            let path = CommandLine.arguments[i + 1]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [model] in model.panel.traceTabSwitches(to: path) }
         }
         if CommandLine.arguments.contains("--show-panel") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [model] in model.panel.show() }
         }
         if let i = CommandLine.arguments.firstIndex(of: "--dump"), CommandLine.arguments.indices.contains(i + 1) {
             let path = CommandLine.arguments[i + 1]
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [model] in
-                try? model.panel.debugDump().write(toFile: path, atomically: true, encoding: .utf8)
+            let delay = CommandLine.arguments.firstIndex(of: "--dump-after")
+                .flatMap { CommandLine.arguments.indices.contains($0 + 1) ? Double(CommandLine.arguments[$0 + 1]) : nil } ?? 2
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [model] in
+                Task { @MainActor in
+                    await model.notifier.refreshPermission()
+                    let alerts = """
+                    notifications: \(model.notifier.permission) error: \(model.notifier.lastError ?? "none")
+                    \(await model.notifier.debugStatus())
+                    pomodoro: \(model.pomodoro.state) checkIn: \(String(describing: model.pomodoro.checkIn))
+                    pending:
+                    \(await model.notifier.pendingSummary())
+                    """
+                    try? (model.panel.debugDump() + "\n" + alerts).write(toFile: path, atomically: true, encoding: .utf8)
+                }
             }
         }
     }

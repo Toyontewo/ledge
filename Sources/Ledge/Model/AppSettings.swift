@@ -88,7 +88,12 @@ final class AppSettings {
     var menuBarStyle: MenuBarStyle { didSet { defaults.set(menuBarStyle.rawValue, forKey: "menuBarStyle") } }
     var defaultListID: String? { didSet { defaults.set(defaultListID, forKey: "defaultListID") } }
     var hotKey: HotKey { didSet { save(hotKey, "hotKey") } }
-    var pomodoro: PomodoroSettings { didSet { save(pomodoro, "pomodoro") } }
+    var pomodoro: PomodoroSettings { didSet { save(pomodoro, "pomodoro"); onTimingChange() } }
+    var focusAlerts: FocusAlertSettings { didSet { save(focusAlerts, "focusAlerts"); onTimingChange() } }
+    /// Extra Reminders alarm this many minutes before a timed task is due. 0 = only at the due time.
+    var dueLeadMinutes: Int { didSet { defaults.set(dueLeadMinutes, forKey: "dueLeadMinutes") } }
+    /// Lets the timer re-plan its notifications when lengths or alert settings change.
+    @ObservationIgnored var onTimingChange: () -> Void = {}
     var playSounds: Bool { didSet { defaults.set(playSounds, forKey: "playSounds") } }
     var soundVolume: Double { didSet { defaults.set(soundVolume, forKey: "soundVolume") } }
     /// Sound name per event; "None" for silence.
@@ -123,6 +128,8 @@ final class AppSettings {
         defaultListID = defaults.string(forKey: "defaultListID")
         hotKey = Self.load(HotKey.self, "hotKey", defaults) ?? .default
         pomodoro = Self.load(PomodoroSettings.self, "pomodoro", defaults) ?? PomodoroSettings()
+        focusAlerts = Self.load(FocusAlertSettings.self, "focusAlerts", defaults) ?? FocusAlertSettings()
+        dueLeadMinutes = defaults.object(forKey: "dueLeadMinutes") as? Int ?? 10
         playSounds = defaults.object(forKey: "playSounds") as? Bool ?? true
         soundVolume = defaults.object(forKey: "soundVolume") as? Double ?? 0.8
         sounds = defaults.dictionary(forKey: "sounds") as? [String: String] ?? [:]

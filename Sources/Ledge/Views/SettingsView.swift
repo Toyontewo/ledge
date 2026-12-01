@@ -3,13 +3,14 @@ import SwiftUI
 
 /// Settings is split into toolbar tabs (the standard macOS layout) so no pane outgrows the screen.
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, appearance, focus, sounds, shortcut
+    case general, appearance, focus, alerts, sounds, shortcut
     var id: String { rawValue }
     var title: String {
         switch self {
         case .general: "General"
         case .appearance: "Appearance"
         case .focus: "Focus"
+        case .alerts: "Alerts"
         case .sounds: "Sounds"
         case .shortcut: "Shortcut"
         }
@@ -19,6 +20,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .general: "gearshape"
         case .appearance: "paintpalette"
         case .focus: "timer"
+        case .alerts: "bell.badge"
         case .sounds: "speaker.wave.2"
         case .shortcut: "command"
         }
@@ -36,6 +38,7 @@ struct SettingsPaneView: View {
             case .general: GeneralPane()
             case .appearance: Form { AppearanceSection(onChange: onAppearanceChange) }
             case .focus: FocusPane()
+            case .alerts: AlertsPane()
             case .sounds: SoundsPane()
             case .shortcut: ShortcutPane(onHotKeyChange: onHotKeyChange)
             }
@@ -131,6 +134,69 @@ struct FocusPane: View {
                 Toggle("Start breaks automatically", isOn: $settings.pomodoro.autoStartBreaks)
                 Toggle("Start next focus automatically", isOn: $settings.pomodoro.autoStartFocus)
             }
+        }
+    }
+}
+
+struct AlertsPane: View {
+    @Environment(AppSettings.self) private var settings
+    @Environment(Notifier.self) private var notifier
+
+    var body: some View {
+        @Bindable var settings = settings
+        Form {
+            Section {
+                LabeledContent("Notifications") {
+                    HStack(spacing: 8) {
+                        switch notifier.permission {
+                        case .allowed:
+                            Label("On", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                        case .denied:
+                            Label("Off", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                            Button("Turn on…") { notifier.openSystemSettings() }
+                        case .notAsked, .unknown:
+                            Button("Allow…") { Task { await notifier.refreshPermission(askIfNeeded: true) } }
+                        }
+                    }
+                }
+            } footer: {
+                if notifier.permission == .denied {
+                    Text("macOS is blocking Ledge's notifications. Turn on Allow notifications for Ledge in System Settings. Until then Ledge still plays a sound and drops its panel down when a session ends.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            Section("Focus timer") {
+                Picker("Heads-up before a session ends", selection: $settings.focusAlerts.headsUpMinutes) {
+                    Text("Off").tag(0)
+                    ForEach([1, 2, 5], id: \.self) { Text("\($0) min").tag($0) }
+                }
+                Picker("If the next session hasn't started", selection: $settings.focusAlerts.idleNudgeMinutes) {
+                    Text("Don't nudge").tag(0)
+                    ForEach([2, 5, 10, 15], id: \.self) { Text("Nudge every \($0) min").tag($0) }
+                }
+                Picker("If the timer is paused for", selection: $settings.focusAlerts.pausedNudgeMinutes) {
+                    Text("Don't nudge").tag(0)
+                    ForEach([5, 10, 15, 30], id: \.self) { Text("\($0) min").tag($0) }
+                }
+                Toggle("Open Ledge when a session ends", isOn: $settings.focusAlerts.showPanelOnFinish)
+            }
+            Section {
+                Picker("Heads-up before a task is due", selection: $settings.dueLeadMinutes) {
+                    Text("Only at the due time").tag(0)
+                    ForEach([5, 10, 15, 30, 60], id: \.self) { Text("\($0) min before").tag($0) }
+                }
+            } header: {
+                Text("Tasks")
+            } footer: {
+                Text("Task alerts are Reminders alarms, so they also reach your iPhone and Watch. They come from the Reminders app: keep its notifications on. Applies to tasks you add or reschedule from now on.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .task { await notifier.refreshPermission() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await notifier.refreshPermission() }
         }
     }
 }

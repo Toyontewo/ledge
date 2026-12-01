@@ -55,5 +55,13 @@ run("longBreakAfterConfiguredSessions", pomo.longBreakAfterConfiguredSessions)
 run("customDurations", pomo.customDurations)
 run("skipDoesNotCountSession", pomo.skipDoesNotCountSession)
 
+let alerts = PomodoroAlertTests()
+run("runningFocusPlansHeadsUpAndFinish", alerts.runningFocusPlansHeadsUpAndFinish)
+run("waitingBreakGetsIdleNudges", alerts.waitingBreakGetsIdleNudges)
+run("idleAfterFinishSkipsPastNudges", alerts.idleAfterFinishSkipsPastNudges)
+run("pausedNudgeCountsFromPause", alerts.pausedNudgeCountsFromPause)
+run("alertsCanBeTurnedOff", alerts.alertsCanBeTurnedOff)
+run("shortSessionSkipsHeadsUp", alerts.shortSessionSkipsHeadsUp)
+
 print("\n\(checks - failures)/\(checks) checks passed")
 exit(failures == 0 ? 0 : 1)

@@ -200,7 +200,7 @@ struct TodayPage: View {
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
 
-            FittedScroll {
+            FittedScroll(key: "today") {
                 VStack(spacing: 0) {
                     if let nowTask {
                         NowCard(item: nowTask, isPinned: pinned != nil, now: now)
@@ -331,7 +331,7 @@ struct UpcomingPage: View {
             AddTaskField()
                 .padding(.horizontal, Theme.gutter)
                 .padding(.bottom, 6)
-            FittedScroll {
+            FittedScroll(key: "upcoming") {
                 VStack(alignment: .leading, spacing: 12) {
                     if groups.isEmpty {
                         UpcomingEmptyState()
