@@ -92,6 +92,22 @@ struct GeneralPane: View {
                     ForEach(store.lists) { Text($0.title).tag(Optional($0.id)) }
                 }
                 Toggle("Show tasks without a date in Today", isOn: $settings.showAnytime)
+                LabeledContent("Read dates in") {
+                    Menu(settings.dateLanguages.map(\.name).joined(separator: ", ")) {
+                        ForEach(DateLanguage.allCases) { lang in
+                            Toggle(lang.name, isOn: Binding(
+                                get: { settings.dateLanguages.contains(lang) },
+                                set: { on in
+                                    if on { settings.dateLanguages.append(lang) }
+                                    else { settings.dateLanguages.removeAll { $0 == lang } }
+                                }
+                            ))
+                            .disabled(lang == .english)
+                        }
+                    }
+                    .fixedSize()
+                }
+                .help("Type dates like “\(settings.dateLanguages.last?.example ?? DateLanguage.english.example)”.")
                 Toggle("Open at login", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { _, on in
                         loginError = LoginItem.set(on)

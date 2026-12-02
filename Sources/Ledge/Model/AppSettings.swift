@@ -103,6 +103,16 @@ final class AppSettings {
     func setSound(_ name: String, for event: SoundEvent) { sounds[event.rawValue] = name }
     var nowTaskID: String? { didSet { defaults.set(nowTaskID, forKey: "nowTaskID") } }
     var showAnytime: Bool { didSet { defaults.set(showAnytime, forKey: "showAnytime") } }
+    /// Languages typed dates are read in. English is always included.
+    var dateLanguages: [DateLanguage] {
+        didSet {
+            if !dateLanguages.contains(.english) { dateLanguages.insert(.english, at: 0) }
+            defaults.set(dateLanguages.map(\.rawValue), forKey: "dateLanguages")
+            parser = TaskParser(languages: dateLanguages)
+        }
+    }
+    /// Built once per language change; reading a line runs on every keystroke.
+    @ObservationIgnored private(set) var parser = TaskParser()
 
     // Appearance
     var panelStyle: PanelStyle { didSet { defaults.set(panelStyle.rawValue, forKey: "panelStyle") } }
@@ -135,6 +145,10 @@ final class AppSettings {
         sounds = defaults.dictionary(forKey: "sounds") as? [String: String] ?? [:]
         nowTaskID = defaults.string(forKey: "nowTaskID")
         showAnytime = defaults.object(forKey: "showAnytime") as? Bool ?? true
+        let storedLanguages = (defaults.stringArray(forKey: "dateLanguages") ?? []).compactMap(DateLanguage.init)
+        let languages = storedLanguages.isEmpty ? DateLanguage.fromSystem() : storedLanguages
+        dateLanguages = languages
+        parser = TaskParser(languages: languages)
         let storedStyle = defaults.string(forKey: "panelStyle").flatMap(PanelStyle.init)
         panelStyle = storedStyle.flatMap { PanelStyle.available.contains($0) ? $0 : nil } ?? .recommended
         panelOpacity = defaults.object(forKey: "panelOpacity") as? Double ?? Self.defaultOpacity

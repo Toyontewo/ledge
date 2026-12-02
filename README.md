@@ -12,6 +12,8 @@ Needs macOS 15+ and the Xcode Command Line Tools (`xcode-select --install`). Ful
 scripts/build-app.sh --install   # builds, copies to ~/Applications/Ledge.app, launches
 ```
 
+To share it, `scripts/make-dmg.sh` builds `build/Ledge-<version>.dmg`, a universal (Apple silicon + Intel) disk image with the drag-to-Applications layout. It's ad-hoc signed, not notarized, so the first open needs System Settings → Privacy & Security → Open Anyway. The download page is toyontewo.xyz/apps/ledge.
+
 On first open, click **Connect Reminders**. To start at login: Settings → General → Open at login.
 
 ## Using it
@@ -34,6 +36,8 @@ dentist tmr at 9:30          standup today at 3      meds daily 8pm
 take out trash tonight       follow up in 3 days     check oven in 20 min
 tax 5th january              send invoice ! tomorrow (! = priority)
 ```
+
+Dates also work in German, French, Spanish, Portuguese, Italian and Dutch (`morgen um 15 Uhr`, `vendredi prochain à 15h`, `mañana a las 3`). Ledge turns on the languages the Mac uses; change them in Settings → General → Read dates in.
 
 Tasks live in Reminders, so they sync to iPhone, iPad and Watch, and Siri can add them. Timed tasks get a Reminders alert, which fires even when Ledge is closed.
 
