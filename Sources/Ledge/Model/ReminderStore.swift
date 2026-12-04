@@ -15,8 +15,12 @@ final class ReminderStore {
     private(set) var lists: [ListInfo] = []
     private(set) var defaultListID: String?
     var lastError: String?
+    /// Bumped when a task crosses its due time or the day rolls over, so views that read it
+    /// (the menu bar) redraw on the minute instead of waiting for the next refresh.
+    private(set) var clock = Date()
 
     @ObservationIgnored private let eventStore = EKEventStore()
+    @ObservationIgnored private var dueTimer: Timer?
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var observer: NSObjectProtocol?
     @ObservationIgnored private var dayTimer: Timer?
@@ -96,7 +100,26 @@ final class ReminderStore {
             guard gen == generation else { return }
             open = openItems
             doneToday = doneItems.sorted { ($0.completionDate ?? .distantPast) > ($1.completionDate ?? .distantPast) }
+            clock = Date()
+            scheduleDueTick()
         }
+    }
+
+    /// One-shot timer at the next due time (or midnight). Sleep is covered by the wake refresh.
+    private func scheduleDueTick() {
+        dueTimer?.invalidate()
+        let dues = open.compactMap { t in t.due.map { (due: $0, hasTime: t.hasTime) } }
+        let fire = TaskBucket.nextChange(dues: dues, now: Date())
+        let timer = Timer(fire: fire.addingTimeInterval(0.5), interval: 0, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.clock = Date()
+                self.scheduleDueTick()
+            }
+        }
+        timer.tolerance = 1
+        RunLoop.main.add(timer, forMode: .common)
+        dueTimer = timer
     }
 
     private func fetch(_ predicate: NSPredicate) async -> [TaskItem] {
@@ -280,6 +303,8 @@ final class ReminderStore {
     }
 
     func remainingTodayCount(now: Date) -> Int { today(now: now).count }
+
+    func overdueCount(now: Date) -> Int { open.filter { $0.bucket(now: now) == .overdue }.count }
 
     nonisolated static func dueOrder(_ a: TaskItem, _ b: TaskItem) -> Bool {
         let cal = Calendar.current

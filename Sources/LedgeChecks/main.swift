@@ -55,6 +55,7 @@ let due = DueFormattingTests()
 run("relativeDays", due.relativeDays)
 run("withTime", due.withTime)
 run("buckets", due.buckets)
+run("nextChange", due.nextChange)
 run("countdown", due.countdown)
 
 let pomo = PomodoroTests()

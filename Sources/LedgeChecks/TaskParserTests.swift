@@ -168,6 +168,18 @@ struct DueFormattingTests {
         check(TaskBucket.classify(due: date(2026, 12, 1), hasTime: false, now: now, calendar: cal) == .upcoming)
     }
 
+    func nextChange() {
+        // Earliest timed due still ahead wins; past and all-day dues are ignored.
+        let dues: [(due: Date, hasTime: Bool)] = [
+            (date(2026, 11, 30, 9), true), (date(2026, 11, 30, 14), true),
+            (date(2026, 11, 30, 11), true), (date(2026, 11, 30), false),
+        ]
+        check(TaskBucket.nextChange(dues: dues, now: now, calendar: cal) == date(2026, 11, 30, 11))
+        // Nothing timed later today: next change is midnight.
+        check(TaskBucket.nextChange(dues: [(date(2026, 12, 2, 9), true)], now: now, calendar: cal) == date(2026, 12, 1))
+        check(TaskBucket.nextChange(dues: [], now: now, calendar: cal) == date(2026, 12, 1))
+    }
+
     func countdown() {
         check(formatCountdown(25 * 60) == "25:00")
         check(formatCountdown(61.2) == "01:02")

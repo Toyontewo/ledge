@@ -15,7 +15,9 @@ struct MenuBarLabel: View {
                 Text(pomodoro.countdown).monospacedDigit()
             }
         } else {
-            let now = Date()
+            // Reading `store.clock` makes this redraw the moment a task becomes due.
+            let now = max(store.clock, Date())
+            let overdue = store.overdueCount(now: now) > 0
             HStack(spacing: 4) {
                 Image(nsImage: LedgeGlyph.image)
                 switch settings.menuBarStyle {
@@ -23,13 +25,29 @@ struct MenuBarLabel: View {
                     EmptyView()
                 case .count:
                     let n = store.remainingTodayCount(now: now)
-                    if n > 0 { Text("\(n)").monospacedDigit() }
+                    if n > 0 {
+                        HStack(spacing: 3) {
+                            if overdue { OverdueDot() }
+                            Text("\(n)").monospacedDigit()
+                                .foregroundStyle(overdue ? AnyShapeStyle(Theme.overdue) : AnyShapeStyle(.primary))
+                        }
+                        .accessibilityLabel(overdue ? "\(n) left today, some overdue" : "\(n) left today")
+                    }
                 case .nextTask:
                     if let next = nextTask(now: now) {
-                        Text(next.count > 24 ? String(next.prefix(23)) + "…" : next)
+                        HStack(spacing: 3) {
+                            if overdue { OverdueDot() }
+                            Text(next.count > 24 ? String(next.prefix(23)) + "…" : next)
+                        }
                     }
                 }
             }
+        }
+    }
+
+    private struct OverdueDot: View {
+        var body: some View {
+            Circle().fill(Theme.overdue).frame(width: 5, height: 5)
         }
     }
 
