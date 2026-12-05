@@ -9,7 +9,7 @@ enum MenuBarStyle: String, CaseIterable, Identifiable, Codable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .count: "Icon and tasks left today"
+        case .count: "Icon and tasks that are due"
         case .nextTask: "Icon and next task"
         case .iconOnly: "Icon only"
         }

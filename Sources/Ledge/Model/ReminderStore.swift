@@ -304,7 +304,10 @@ final class ReminderStore {
 
     func remainingTodayCount(now: Date) -> Int { today(now: now).count }
 
-    func overdueCount(now: Date) -> Int { open.filter { $0.bucket(now: now) == .overdue }.count }
+    /// Tasks whose due time has arrived (all-day ones from midnight). The menu bar number.
+    func dueNowCount(now: Date) -> Int {
+        open.filter { TaskBucket.isDue(due: $0.due, hasTime: $0.hasTime, now: now) }.count
+    }
 
     nonisolated static func dueOrder(_ a: TaskItem, _ b: TaskItem) -> Bool {
         let cal = Calendar.current
