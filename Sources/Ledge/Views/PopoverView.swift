@@ -9,27 +9,37 @@ struct PopoverView: View {
         VStack(spacing: 0) {
             if store.access != .granted {
                 AccessView()
-            } else if let id = router.editingTaskID, let item = store.item(id: id) {
-                TaskEditor(item: item)
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
             } else {
-                PopoverHeader()
-                Group {
-                    switch router.tab {
-                    case .today: TodayPage()
-                    case .upcoming: UpcomingPage()
-                    case .focus: FocusPage()
+                // A ZStack, not a VStack: during a transition the outgoing and incoming views
+                // overlap instead of stacking, so the panel never briefly doubles in height.
+                ZStack(alignment: .top) {
+                    if let id = router.editingTaskID, let item = store.item(id: id) {
+                        TaskEditor(item: item)
+                            .transition(Motion.push)
+                    } else {
+                        VStack(spacing: 0) {
+                            PopoverHeader()
+                            ZStack(alignment: .top) {
+                                switch router.tab {
+                                case .today: TodayPage().transition(Motion.crossfade)
+                                case .upcoming: UpcomingPage().transition(Motion.crossfade)
+                                case .focus: FocusPage().transition(Motion.crossfade)
+                                }
+                            }
+                        }
+                        .transition(Motion.crossfade)
                     }
                 }
-                .transition(.opacity)
             }
             if let error = store.lastError {
                 ErrorBanner(message: error) { store.lastError = nil }
             }
         }
         .frame(width: Theme.popoverWidth)
-        .animation(.snappy(duration: 0.22), value: router.editingTaskID)
-        .animation(.snappy(duration: 0.18), value: router.tab)
+        // Top-aligned, so content stays put while the panel animates its height.
+        .frame(maxHeight: .infinity, alignment: .top)
+        .animation(Motion.page, value: router.editingTaskID)
+        .animation(Motion.page, value: router.tab)
     }
 }
 
@@ -85,20 +95,38 @@ struct PopoverHeader: View {
 }
 
 /// Scrolls only when content is taller than `maxHeight`, so short lists keep the popover compact.
+///
+/// The measured height is remembered per `key`, so a page that's rebuilt (switching tabs)
+/// opens at its real height instead of starting small and jumping a frame later.
 struct FittedScroll<Content: View>: View {
     var maxHeight: CGFloat = 470
-    @ViewBuilder var content: Content
-    @ViewState private var height: CGFloat = 60
+    let key: String
+    let content: Content
+    @ViewState private var height: CGFloat
+
+    init(maxHeight: CGFloat = 470, key: String, @ViewBuilder content: () -> Content) {
+        self.maxHeight = maxHeight
+        self.key = key
+        self.content = content()
+        _height = ViewState(initialValue: FittedScrollCache.heights[key] ?? 60)
+    }
 
     var body: some View {
         ScrollView {
             content
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                    height = $0
+                    FittedScrollCache.heights[key] = $0
+                }
         }
         .scrollIndicators(height > maxHeight ? .automatic : .never)
         .scrollBounceBehavior(.basedOnSize)
         .frame(height: min(max(height, 1), maxHeight))
     }
+}
+
+@MainActor enum FittedScrollCache {
+    static var heights: [String: CGFloat] = [:]
 }
 
 struct ErrorBanner: View {

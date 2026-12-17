@@ -9,7 +9,7 @@ struct AddTaskField: View {
     @ViewState private var listID: String?
     @FocusState private var focused: Bool
 
-    private var parsed: ParsedTask { TaskParser().parse(text) }
+    private var parsed: ParsedTask { settings.parser.parse(text) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
@@ -37,7 +37,8 @@ struct AddTaskField: View {
             if !text.isEmpty && (parsed.hasSchedule || parsed.isHighPriority) {
                 ParsePreview(parsed: parsed).padding(.leading, 8)
             } else if focused && text.isEmpty {
-                Text("Try “call mom tomorrow 3pm” or “gym every mon”")
+                Text(settings.dateLanguages.last.flatMap { $0 == .english ? nil : "Try “\($0.example)”" }
+                     ?? "Try “call mom tomorrow 3pm” or “gym every mon”")
                     .font(.system(size: 11))
                     .foregroundStyle(.tertiary)
                     .padding(.leading, 10)
@@ -58,7 +59,7 @@ struct AddTaskField: View {
     private func add() {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return }
-        if store.add(TaskParser().parse(trimmed), listID: listID ?? settings.defaultListID) {
+        if store.add(settings.parser.parse(trimmed), listID: listID ?? settings.defaultListID) {
             text = ""
         }
     }
@@ -200,7 +201,7 @@ struct TodayPage: View {
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
 
-            FittedScroll {
+            FittedScroll(key: "today") {
                 VStack(spacing: 0) {
                     if let nowTask {
                         NowCard(item: nowTask, isPinned: pinned != nil, now: now)
@@ -216,8 +217,27 @@ struct TodayPage: View {
                     }
 
                     if !anytimeRows.isEmpty {
-                        SectionHeader(title: "Anytime", count: anytimeRows.count)
-                        TaskGroup(items: anytimeRows, now: now)
+                        Button {
+                            withAnimation(Motion.page) { settings.anytimeExpanded.toggle() }
+                        } label: {
+                            HStack(spacing: 6) {
+                                SectionHeader(title: "Anytime", count: anytimeRows.count)
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 9.5, weight: .bold))
+                                    .foregroundStyle(.tertiary)
+                                    .rotationEffect(.degrees(settings.anytimeExpanded ? 90 : 0))
+                                    .padding(.top, 7)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(settings.anytimeExpanded ? "Hide tasks without a date" : "Show tasks without a date")
+                        .accessibilityLabel("Anytime, \(anytimeRows.count)")
+                        .accessibilityValue(settings.anytimeExpanded ? "expanded" : "collapsed")
+                        if settings.anytimeExpanded {
+                            TaskGroup(items: anytimeRows, now: now)
+                                .transition(.opacity)
+                        }
                     }
 
                     if nowTask == nil && anytimeRows.isEmpty {
@@ -331,7 +351,7 @@ struct UpcomingPage: View {
             AddTaskField()
                 .padding(.horizontal, Theme.gutter)
                 .padding(.bottom, 6)
-            FittedScroll {
+            FittedScroll(key: "upcoming") {
                 VStack(alignment: .leading, spacing: 12) {
                     if groups.isEmpty {
                         UpcomingEmptyState()

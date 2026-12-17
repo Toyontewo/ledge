@@ -292,6 +292,22 @@ final class PanelController: NSObject {
         startClickMonitor()
     }
 
+    /// Drop down for a check-in without stealing keystrokes from whatever you're typing in.
+    /// A click outside closes it as usual.
+    func showWithoutFocus() {
+        guard !panel.isVisible else { return }
+        isPreviewing = false
+        fitToContent()
+        panel.alphaValue = 0
+        panel.orderFrontRegardless()
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.12
+            panel.animator().alphaValue = 1
+        }
+        statusItem.button?.highlight(true)
+        startClickMonitor()
+    }
+
     /// Show without taking focus, so Settings stays usable while you tweak appearance.
     func showPreview() {
         if !panel.isVisible {
@@ -344,6 +360,38 @@ final class PanelController: NSObject {
     }
 
     /// Debug: describe the live panel (`--show-panel --dump <file>`).
+    /// Debug: open the panel, switch tabs, and sample the panel height every frame,
+    /// to check resizes are animated rather than jumping.
+    func traceTabSwitches(to path: String) {
+        show()
+        var log = "reminders: \(model.store.access)\n"
+        let start = Date()
+        let steps: [(Double, PopoverRouter.Tab?, String?)] = [
+            (0.6, .upcoming, nil), (1.4, .focus, nil), (2.2, .today, nil),
+            (3.0, nil, model.store.open.first?.id), (3.8, nil, nil),
+        ]
+        for (t, tab, edit) in steps {
+            DispatchQueue.main.asyncAfter(deadline: .now() + t) { [self] in
+                if let tab { model.router.tab = tab; log += "--- \(tab)\n" }
+                else { model.router.editingTaskID = edit; log += "--- editor \(edit ?? "closed")\n" }
+            }
+        }
+        let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let el = Date().timeIntervalSince(start)
+                log += String(format: "%.3f h=%.1f\n", el, self.panel.frame.height)
+                if el > 4.6 {
+                    self.traceTimer?.invalidate()
+                    try? log.write(toFile: path, atomically: true, encoding: .utf8)
+                }
+            }
+        }
+        traceTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+    private var traceTimer: Timer?
+
     func debugDump() -> String {
         func tree(_ v: NSView, _ depth: Int) -> String {
             guard depth < 4 else { return "" }
@@ -358,7 +406,7 @@ final class PanelController: NSObject {
             .joined(separator: ", ") ?? ""
         return """
         statusItem window: \(button)  length: \(statusItem.length)
-        panel visible: \(panel.isVisible) key: \(panel.isKeyWindow) frame: \(panel.frame)
+        panel visible: \(panel.isVisible) key: \(panel.isKeyWindow) frame: \(panel.frame) content fits: \(hosting.fittingSize) tab: \(model.router.tab) reminders: \(model.store.access)
         style: \(model.settings.panelStyle) opacity: \(model.settings.panelOpacity)
         last close: \(lastCloseReason)
         settings window: \(settingsWin.map { "\($0.frame) visible: \($0.isVisible) title: \($0.title)" } ?? "none")  screen visible height: \(screenHeight)
@@ -381,8 +429,22 @@ final class PanelController: NSObject {
             x = min(max(x, visible.minX + 8), visible.maxX - frame.width - 8)
             frame.origin = NSPoint(x: x.rounded(), y: (anchor.minY - 6 - frame.height).rounded())
         }
-        panel.setFrame(frame, display: true, animate: false)
-        panel.invalidateShadow()
+        guard frame != panel.frame else { return }
+        // Resize in step with the SwiftUI transition while open; jump when hidden.
+        if panel.isVisible && panel.alphaValue > 0 && abs(frame.height - panel.frame.height) > 1 {
+            let (a, b, c, d) = Motion.controlPoints
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = Motion.pageDuration
+                ctx.timingFunction = CAMediaTimingFunction(controlPoints: a, b, c, d)
+                ctx.allowsImplicitAnimation = true
+                panel.animator().setFrame(frame, display: true)
+            } completionHandler: { [weak self] in
+                MainActor.assumeIsolated { self?.panel.invalidateShadow() }
+            }
+        } else {
+            panel.setFrame(frame, display: true, animate: false)
+            panel.invalidateShadow()
+        }
     }
 }
 

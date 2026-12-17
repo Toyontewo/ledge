@@ -12,6 +12,66 @@ enum PreviewRenderer {
         let dir = URL(fileURLWithPath: outputDirectory, isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
 
+        let store = sampleStore()
+        let defaults = UserDefaults(suiteName: "ledge.preview.\(UUID().uuidString)")!
+        let settings = AppSettings(defaults: defaults)
+        settings.nowTaskID = "1"
+        // Liquid Glass is drawn by the window server, so it can't appear in an offscreen snapshot.
+        settings.glassControls = false
+        let pomodoro = PomodoroController(settings: settings)
+        let router = PopoverRouter()
+        let notifier = Notifier()
+
+        func popover() -> some View {
+            PopoverView()
+                .environment(store).environment(settings).environment(pomodoro).environment(router)
+                .modifier(ThemeFromSettings(settings: settings))
+        }
+
+        for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+            let suffix = appearance == .aqua ? "light" : "dark"
+            router.editingTaskID = nil
+            router.tab = .today
+            settings.anytimeExpanded = false
+            render(popover(), appearance: appearance, to: dir.appendingPathComponent("today-\(suffix).png"))
+            settings.anytimeExpanded = true
+            render(popover(), appearance: appearance, to: dir.appendingPathComponent("today-anytime-\(suffix).png"))
+            settings.anytimeExpanded = false
+            router.tab = .upcoming
+            render(popover(), appearance: appearance, to: dir.appendingPathComponent("upcoming-\(suffix).png"))
+            router.tab = .focus
+            pomodoro.simulateForPreview(taskID: "2", title: "Script: why we procrastinate", elapsed: 6 * 60 + 18, completed: 2)
+            render(popover(), appearance: appearance, to: dir.appendingPathComponent("focus-\(suffix).png"))
+            router.tab = .today
+            render(popover(), appearance: appearance, to: dir.appendingPathComponent("today-focusing-\(suffix).png"))
+            pomodoro.stop()
+            router.tab = .focus
+            pomodoro.simulateFinishedForPreview(taskID: "2", title: "Script: why we procrastinate")
+            render(popover(), appearance: appearance, to: dir.appendingPathComponent("focus-checkin-\(suffix).png"))
+            pomodoro.stop()
+            router.editingTaskID = "7"
+            render(popover(), appearance: appearance, to: dir.appendingPathComponent("editor-\(suffix).png"))
+            router.editingTaskID = nil
+            for pane in SettingsPane.allCases {
+                let prefs = SettingsPaneView(pane: pane).environment(store).environment(settings).environment(notifier)
+                    .modifier(ThemeFromSettings(settings: settings))
+                render(prefs, appearance: appearance, to: dir.appendingPathComponent("settings-\(pane.rawValue)-\(suffix).png"))
+            }
+            let quick = QuickEntryView(onDone: {}).environment(store).environment(settings)
+                .modifier(ThemeFromSettings(settings: settings)).padding(30)
+            render(quick, appearance: appearance, to: dir.appendingPathComponent("quick-entry-\(suffix).png"))
+            let label = HStack(spacing: 18) {
+                MenuBarLabel()
+            }
+            .environment(store).environment(settings).environment(pomodoro)
+            .padding(.horizontal, 12).padding(.vertical, 4)
+            render(label, appearance: appearance, to: dir.appendingPathComponent("menubar-\(suffix).png"))
+        }
+        print("Wrote previews to \(dir.path)")
+    }
+
+    /// Fake tasks, for previews and `--sample-data` runs of the real app.
+    static func sampleStore() -> ReminderStore {
         let lists = [
             ListInfo(id: "p", title: "Personal", color: RGBA(r: 0.20, g: 0.52, b: 0.96)),
             ListInfo(id: "c", title: "Clarity Ideas", color: RGBA(r: 0.80, g: 0.30, b: 0.78)),
@@ -47,53 +107,7 @@ enum PreviewRenderer {
             item("d2", "Outline next video", 1, due: at(0, nil), done: true),
         ]
 
-        let store = ReminderStore(preview: open, done: done, lists: lists)
-        let defaults = UserDefaults(suiteName: "ledge.preview.\(UUID().uuidString)")!
-        let settings = AppSettings(defaults: defaults)
-        settings.nowTaskID = "1"
-        // Liquid Glass is drawn by the window server, so it can't appear in an offscreen snapshot.
-        settings.glassControls = false
-        let pomodoro = PomodoroController(settings: settings)
-        let router = PopoverRouter()
-
-        func popover() -> some View {
-            PopoverView()
-                .environment(store).environment(settings).environment(pomodoro).environment(router)
-                .modifier(ThemeFromSettings(settings: settings))
-        }
-
-        for appearance in [NSAppearance.Name.aqua, .darkAqua] {
-            let suffix = appearance == .aqua ? "light" : "dark"
-            router.editingTaskID = nil
-            router.tab = .today
-            render(popover(), appearance: appearance, to: dir.appendingPathComponent("today-\(suffix).png"))
-            router.tab = .upcoming
-            render(popover(), appearance: appearance, to: dir.appendingPathComponent("upcoming-\(suffix).png"))
-            router.tab = .focus
-            pomodoro.simulateForPreview(taskID: "2", title: "Script: why we procrastinate", elapsed: 6 * 60 + 18, completed: 2)
-            render(popover(), appearance: appearance, to: dir.appendingPathComponent("focus-\(suffix).png"))
-            router.tab = .today
-            render(popover(), appearance: appearance, to: dir.appendingPathComponent("today-focusing-\(suffix).png"))
-            pomodoro.stop()
-            router.editingTaskID = "7"
-            render(popover(), appearance: appearance, to: dir.appendingPathComponent("editor-\(suffix).png"))
-            router.editingTaskID = nil
-            for pane in SettingsPane.allCases {
-                let prefs = SettingsPaneView(pane: pane).environment(store).environment(settings)
-                    .modifier(ThemeFromSettings(settings: settings))
-                render(prefs, appearance: appearance, to: dir.appendingPathComponent("settings-\(pane.rawValue)-\(suffix).png"))
-            }
-            let quick = QuickEntryView(onDone: {}).environment(store).environment(settings)
-                .modifier(ThemeFromSettings(settings: settings)).padding(30)
-            render(quick, appearance: appearance, to: dir.appendingPathComponent("quick-entry-\(suffix).png"))
-            let label = HStack(spacing: 18) {
-                MenuBarLabel()
-            }
-            .environment(store).environment(settings).environment(pomodoro)
-            .padding(.horizontal, 12).padding(.vertical, 4)
-            render(label, appearance: appearance, to: dir.appendingPathComponent("menubar-\(suffix).png"))
-        }
-        print("Wrote previews to \(dir.path)")
+        return ReminderStore(preview: open, done: done, lists: lists)
     }
 
     private static func render<V: View>(_ view: V, appearance: NSAppearance.Name, to url: URL) {

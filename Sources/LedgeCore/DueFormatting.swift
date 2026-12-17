@@ -15,6 +15,23 @@ public enum TaskBucket: Equatable, Sendable {
         if due < startOfToday { return .overdue }
         return due < startOfTomorrow ? .today : .upcoming
     }
+
+    /// True once a task's due time has arrived: timed tasks from their time, all-day tasks
+    /// from the start of their day. This is what the menu bar number counts.
+    public static func isDue(due: Date?, hasTime: Bool, now: Date, calendar: Calendar = .current) -> Bool {
+        guard let due else { return false }
+        if hasTime { return due <= now }
+        return calendar.startOfDay(for: due) <= calendar.startOfDay(for: now)
+    }
+
+    /// The next moment any of these tasks changes bucket: the earliest timed due date still
+    /// ahead, or midnight, whichever comes first. The menu bar redraws then.
+    public static func nextChange(dues: [(due: Date, hasTime: Bool)], now: Date,
+                                  calendar: Calendar = .current) -> Date {
+        let startOfTomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))!
+        let nextTimed = dues.lazy.filter { $0.hasTime && $0.due > now }.map(\.due).min()
+        return min(nextTimed ?? startOfTomorrow, startOfTomorrow)
+    }
 }
 
 public struct DueFormatter: Sendable {

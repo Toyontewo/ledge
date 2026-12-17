@@ -15,21 +15,41 @@ struct MenuBarLabel: View {
                 Text(pomodoro.countdown).monospacedDigit()
             }
         } else {
-            let now = Date()
+            // Reading `store.clock` makes this redraw the moment a task becomes due.
+            let now = max(store.clock, Date())
+            let dueNow = store.dueNowCount(now: now)
             HStack(spacing: 4) {
                 Image(nsImage: LedgeGlyph.image)
                 switch settings.menuBarStyle {
                 case .iconOnly:
                     EmptyView()
                 case .count:
-                    let n = store.remainingTodayCount(now: now)
-                    if n > 0 { Text("\(n)").monospacedDigit() }
+                    // Only tasks whose time has come; a 9am task appears at 9:00, not before.
+                    if dueNow > 0 {
+                        // Badge, like a notification count: white on red reads on any menu bar.
+                        Text("\(dueNow)")
+                            .font(.system(size: 11, weight: .bold).monospacedDigit())
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, dueNow > 9 ? 5 : 0)
+                            .frame(minWidth: 16, minHeight: 16)
+                            .background(Capsule().fill(Color(nsColor: .systemRed)))
+                            .accessibilityLabel("\(dueNow) due")
+                    }
                 case .nextTask:
                     if let next = nextTask(now: now) {
-                        Text(next.count > 24 ? String(next.prefix(23)) + "…" : next)
+                        HStack(spacing: 3) {
+                            if dueNow > 0 { OverdueDot() }
+                            Text(next.count > 24 ? String(next.prefix(23)) + "…" : next)
+                        }
                     }
                 }
             }
+        }
+    }
+
+    private struct OverdueDot: View {
+        var body: some View {
+            Circle().fill(Theme.overdue).frame(width: 5, height: 5)
         }
     }
 

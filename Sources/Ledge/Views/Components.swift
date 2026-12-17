@@ -235,7 +235,9 @@ struct CapsuleButton: View {
             HStack(spacing: 5) {
                 if let systemImage { Image(systemName: systemImage).font(.system(size: 10, weight: .bold)) }
                 Text(title).font(.system(size: 12, weight: .semibold).monospacedDigit())
+                    .lineLimit(1)
             }
+            .fixedSize()
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .foregroundStyle(prominent ? Color.white : Color.primary)
@@ -245,6 +247,27 @@ struct CapsuleButton: View {
         }
         .buttonStyle(.plain)
     }
+}
+
+/// Shared timing so page changes and the panel's resize move as one.
+enum Motion {
+    static let pageDuration = 0.3
+    /// Fast start, long soft landing (ease-out quint-ish). The panel resize uses the same curve.
+    static let controlPoints: (Float, Float, Float, Float) = (0.22, 1, 0.36, 1)
+    static let page = Animation.timingCurve(0.22, 1, 0.36, 1, duration: pageDuration)
+
+    /// Outgoing view clears quickly; the new one fades in just behind it, so the two never
+    /// sit on top of each other at half opacity.
+    static var crossfade: AnyTransition { .asymmetric(
+        insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.06)),
+        removal: .opacity.animation(.easeOut(duration: 0.1))
+    ) }
+
+    /// Editor sliding in from the side by a short distance, not the whole panel width.
+    static var push: AnyTransition { .asymmetric(
+        insertion: .offset(x: 28).combined(with: .opacity),
+        removal: .offset(x: 28).combined(with: .opacity).animation(.easeOut(duration: 0.14))
+    ) }
 }
 
 /// Segmented control with a sliding selection, icons plus labels.
@@ -259,7 +282,7 @@ struct LedgeTabBar: View {
             ForEach(PopoverRouter.Tab.allCases) { tab in
                 let selected = tab == selection
                 Button {
-                    withAnimation(.spring(duration: 0.32, bounce: 0.18)) { selection = tab }
+                    selection = tab   // animated by PopoverView with Motion.page
                 } label: {
                     HStack(spacing: 5) {
                         Image(systemName: tab.symbol).font(.system(size: 11, weight: .semibold))

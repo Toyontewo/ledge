@@ -35,6 +35,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             )
             .environment(model.store)
             .environment(model.settings)
+            .environment(model.notifier)
             .modifier(ThemeFromSettings(settings: model.settings))
             let controller = NSHostingController(rootView: view)
             controller.sizingOptions = [.preferredContentSize]

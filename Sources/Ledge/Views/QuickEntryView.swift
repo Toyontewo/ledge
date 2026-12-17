@@ -12,7 +12,7 @@ struct QuickEntryView: View {
     @ViewState private var added = false
     @FocusState private var focused: Bool
 
-    private var parsed: ParsedTask { TaskParser().parse(text) }
+    private var parsed: ParsedTask { settings.parser.parse(text) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -72,7 +72,7 @@ struct QuickEntryView: View {
     private func add() {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty, store.access == .granted else { return }
-        guard store.add(TaskParser().parse(trimmed), listID: listID ?? settings.defaultListID) else { return }
+        guard store.add(settings.parser.parse(trimmed), listID: listID ?? settings.defaultListID) else { return }
         withAnimation { added = true }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { onDone() }
     }
