@@ -103,6 +103,8 @@ final class AppSettings {
     func setSound(_ name: String, for event: SoundEvent) { sounds[event.rawValue] = name }
     var nowTaskID: String? { didSet { defaults.set(nowTaskID, forKey: "nowTaskID") } }
     var showAnytime: Bool { didSet { defaults.set(showAnytime, forKey: "showAnytime") } }
+    /// The Anytime section on Today starts closed so undated tasks stay out of the way.
+    var anytimeExpanded: Bool { didSet { defaults.set(anytimeExpanded, forKey: "anytimeExpanded") } }
     /// Languages typed dates are read in. English is always included.
     var dateLanguages: [DateLanguage] {
         didSet {
@@ -145,6 +147,7 @@ final class AppSettings {
         sounds = defaults.dictionary(forKey: "sounds") as? [String: String] ?? [:]
         nowTaskID = defaults.string(forKey: "nowTaskID")
         showAnytime = defaults.object(forKey: "showAnytime") as? Bool ?? true
+        anytimeExpanded = defaults.object(forKey: "anytimeExpanded") as? Bool ?? false
         let storedLanguages = (defaults.stringArray(forKey: "dateLanguages") ?? []).compactMap(DateLanguage.init)
         let languages = storedLanguages.isEmpty ? DateLanguage.fromSystem() : storedLanguages
         dateLanguages = languages

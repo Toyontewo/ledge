@@ -32,7 +32,11 @@ enum PreviewRenderer {
             let suffix = appearance == .aqua ? "light" : "dark"
             router.editingTaskID = nil
             router.tab = .today
+            settings.anytimeExpanded = false
             render(popover(), appearance: appearance, to: dir.appendingPathComponent("today-\(suffix).png"))
+            settings.anytimeExpanded = true
+            render(popover(), appearance: appearance, to: dir.appendingPathComponent("today-anytime-\(suffix).png"))
+            settings.anytimeExpanded = false
             router.tab = .upcoming
             render(popover(), appearance: appearance, to: dir.appendingPathComponent("upcoming-\(suffix).png"))
             router.tab = .focus

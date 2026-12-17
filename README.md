@@ -27,6 +27,7 @@ On first open, click **Connect Reminders**. To start at login: Settings → Gene
 | Edit | Double-click a row, or ⋯ → Edit |
 | Snooze, move, pin, prioritise | Right-click a row, or ⋯ |
 | Focus on a task | Hover a row → ▶ 25:00 |
+| Hide tasks with no date | Click **Anytime**. It starts closed, and stays that way until you open it |
 
 Typing understands dates, times and repeats:
 

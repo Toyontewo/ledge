@@ -217,8 +217,27 @@ struct TodayPage: View {
                     }
 
                     if !anytimeRows.isEmpty {
-                        SectionHeader(title: "Anytime", count: anytimeRows.count)
-                        TaskGroup(items: anytimeRows, now: now)
+                        Button {
+                            withAnimation(Motion.page) { settings.anytimeExpanded.toggle() }
+                        } label: {
+                            HStack(spacing: 6) {
+                                SectionHeader(title: "Anytime", count: anytimeRows.count)
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 9.5, weight: .bold))
+                                    .foregroundStyle(.tertiary)
+                                    .rotationEffect(.degrees(settings.anytimeExpanded ? 90 : 0))
+                                    .padding(.top, 7)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(settings.anytimeExpanded ? "Hide tasks without a date" : "Show tasks without a date")
+                        .accessibilityLabel("Anytime, \(anytimeRows.count)")
+                        .accessibilityValue(settings.anytimeExpanded ? "expanded" : "collapsed")
+                        if settings.anytimeExpanded {
+                            TaskGroup(items: anytimeRows, now: now)
+                                .transition(.opacity)
+                        }
                     }
 
                     if nowTask == nil && anytimeRows.isEmpty {
